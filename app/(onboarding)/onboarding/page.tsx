@@ -1242,7 +1242,7 @@ export default function OnboardingPage() {
           <div className="text-center">
             <h1 className="text-2xl font-semibold tracking-tight mb-2">One more thing</h1>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-              Lore learns your voice through a short AI interview. Answer a few questions out loud or by typing. It takes about 5 minutes and builds your voice profile.
+              {voiceAvailable ? 'Lore learns your voice through a short AI interview. Answer a few questions out loud or by typing. It takes about 5 minutes and builds your voice profile.' : 'Lore learns your voice through a short interview. Type your answers to a few questions. It takes about 5 minutes and builds your voice profile.'}
             </p>
           </div>
 
@@ -1287,9 +1287,9 @@ export default function OnboardingPage() {
 
             <div className="px-4 py-3.5">
               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">Writing style</p>
-              <p className="text-sm text-foreground">{vibeLabel}</p>
+              <p className="text-sm text-foreground">{vibeLabel || 'Picked up from what you shared'}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Calibrated from your win, your belief
+                {state.recentWin || state.strongBelief ? 'Calibrated from your win, your belief' : 'Lore keeps tuning it from your edits'}
                 {state.inspirationHandles.length > 0
                   ? `, and ${state.inspirationHandles.length} inspiration profile${state.inspirationHandles.length > 1 ? 's' : ''}`
                   : ''}.
@@ -1396,7 +1396,7 @@ export default function OnboardingPage() {
             className="flex items-center gap-2 text-sm px-5 py-2.5 bg-foreground text-background rounded-md font-medium hover:opacity-90 transition-opacity disabled:opacity-70"
           >
             {submitting && <Loader2 size={14} className="animate-spin" />}
-            {submitting ? 'Setting up...' : 'Start voice interview'}
+            {submitting ? 'Writing your questions, about 15 seconds...' : voiceAvailable ? 'Start voice interview' : 'Start the interview'}
             {!submitting && <ChevronRight size={15} />}
           </button>
         )}

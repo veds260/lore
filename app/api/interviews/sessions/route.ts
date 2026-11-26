@@ -1,3 +1,5 @@
+import type { NextRequest } from 'next/server';
+import { requestOrigin } from '@/lib/request-origin';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -5,7 +7,7 @@ import { interviewSessions, brands, drafts } from '@/lib/db/schema';
 import { eq, and, desc, count } from 'drizzle-orm';
 import type { QuestionAsked } from '@/lib/db/schema';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -50,7 +52,7 @@ export async function GET() {
     : [];
   const totalIdeas = ideaCounts[0]?.cnt ?? 0;
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? '';
+  const appUrl = requestOrigin(req);
 
   const sessions = rows.map((r, i) => {
     const qa = (r.questionsAsked as QuestionAsked[]) ?? [];

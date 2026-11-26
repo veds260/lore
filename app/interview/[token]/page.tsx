@@ -633,8 +633,8 @@ function InterviewPageInner({ token }: { token: string }) {
           </p>
           <div className="mt-7 grid grid-cols-3 gap-2.5">
             {[
-              { emoji: '🎙️', text: `${session.totalQuestions} questions`, bg: '#FFE9DC', ink: '#C2410C' },
-              { emoji: '💬', text: 'talk or type', bg: '#E3F8EC', ink: '#047857' },
+              { emoji: sttAvailable === false ? '📝' : '🎙️', text: `${session.totalQuestions} questions`, bg: '#FFE9DC', ink: '#C2410C' },
+              { emoji: '💬', text: sttAvailable === false ? 'type your answers' : 'talk or type', bg: '#E3F8EC', ink: '#047857' },
               { emoji: '⏭️', text: 'skip up to 3', bg: '#EFE9FF', ink: '#6D28D9' },
             ].map(t => (
               <div key={t.text} className="rounded-2xl px-2 py-3.5" style={{ backgroundColor: t.bg }}>
