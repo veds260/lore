@@ -200,6 +200,21 @@ export function BoothScreen({ model, qr }: Props) {
     if (err) setError(err);
   }, []);
 
+  /** Fetched while they are still reading the numbers, so the interview opens instantly. */
+  const primeQuestion = useCallback(async (h: string, isSafe: boolean) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 40000);
+    try {
+      const res = await fetch(`/api/booth/question?handle=${encodeURIComponent(h)}${isSafe ? '&safe=1' : ''}`, { signal: controller.signal });
+      const data = await res.json().catch(() => null) as { question?: string } | null;
+      if (data?.question) setQuestion(data.question);
+    } catch {
+      // The fallback question in ask() covers this.
+    } finally {
+      clearTimeout(timer);
+    }
+  }, []);
+
   const go = useCallback(async () => {
     const h = handle.trim().replace(/^@/, '');
     if (!h || busy.current) return;
@@ -227,7 +242,7 @@ export function BoothScreen({ model, qr }: Props) {
       35000,
     );
     void loadDraft(h, safe, from);
-  }, [handle, safe, loadDraft]);
+  }, [handle, safe, loadDraft, primeQuestion]);
 
   const prime = useCallback(async () => {
     const h = handle.trim().replace(/^@/, '');
@@ -284,21 +299,6 @@ export function BoothScreen({ model, qr }: Props) {
   }, [contact, read, rule]);
 
   const askRef = useRef<HTMLTextAreaElement>(null);
-
-  /** Fetched while they are still reading the numbers, so the interview opens instantly. */
-  const primeQuestion = useCallback(async (h: string, isSafe: boolean) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 40000);
-    try {
-      const res = await fetch(`/api/booth/question?handle=${encodeURIComponent(h)}${isSafe ? '&safe=1' : ''}`, { signal: controller.signal });
-      const data = await res.json().catch(() => null) as { question?: string } | null;
-      if (data?.question) setQuestion(data.question);
-    } catch {
-      // The fallback question in ask() covers this.
-    } finally {
-      clearTimeout(timer);
-    }
-  }, []);
 
   /** The interview beat. One question from their own account, then what they say becomes a post. */
   const ask = useCallback(async () => {

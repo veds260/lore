@@ -422,10 +422,14 @@ function PostingSection() {
   const [st, setSt] = useState<PostingState | null>(null);
   const [busy, setBusy] = useState<'x' | 'linkedin' | null>(null);
   const [notice, setNotice] = useState('');
+  const [liDays, setLiDays] = useState<number | null>(null);
 
   async function load() {
     const res = await fetch('/api/auth/x/status');
-    if (res.ok) setSt(await res.json() as PostingState);
+    if (!res.ok) return;
+    const data = await res.json() as PostingState;
+    setSt(data);
+    setLiDays(data.linkedin.expiresAt ? Math.ceil((new Date(data.linkedin.expiresAt).getTime() - Date.now()) / 86400000) : null);
   }
 
   useEffect(() => {
@@ -449,7 +453,6 @@ function PostingSection() {
 
   const row = 'flex items-center justify-between gap-4 border border-border rounded-md px-4 py-3 bg-card';
   const btn = 'text-xs px-3 py-1.5 border border-border rounded-md text-foreground hover:border-muted-foreground/50 transition-colors disabled:opacity-50';
-  const liDays = st.linkedin.expiresAt ? Math.ceil((new Date(st.linkedin.expiresAt).getTime() - Date.now()) / 86400000) : null;
 
   return (
     <Section title="Posting">
@@ -468,6 +471,7 @@ function PostingSection() {
             </div>
             {st.x.connected
               ? <button className={btn} disabled={busy === 'x'} onClick={() => disconnect('x')}>Disconnect</button>
+              // eslint-disable-next-line @next/next/no-html-link-for-pages -- an OAuth redirect route, not a page
               : <a className={btn} href="/api/auth/x/connect">Connect X</a>}
           </div>
         )}
@@ -483,6 +487,7 @@ function PostingSection() {
             </div>
             {st.linkedin.connected
               ? <button className={btn} disabled={busy === 'linkedin'} onClick={() => disconnect('linkedin')}>Disconnect</button>
+              // eslint-disable-next-line @next/next/no-html-link-for-pages -- an OAuth redirect route, not a page
               : <a className={btn} href="/api/auth/linkedin/connect">{st.linkedin.expired ? 'Reconnect' : 'Connect LinkedIn'}</a>}
           </div>
         )}
