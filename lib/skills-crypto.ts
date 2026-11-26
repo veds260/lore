@@ -23,6 +23,15 @@ export function encryptSkillBody(plaintext: string): string {
   return `${PREFIX}${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
 }
 
+// What the learning paths store. Encrypted when a key is set, and always on the hosted
+// service, where encrypt throws without one. A self-hosted install without
+// SKILLS_ENCRYPTION_KEY keeps rules as-is on its own database, the same as posting
+// tokens, instead of failing every rule it tries to learn.
+export function sealSkillBody(plaintext: string): string {
+  if (process.env.SKILLS_ENCRYPTION_KEY || process.env.LORE_HOSTED === 'true') return encryptSkillBody(plaintext);
+  return plaintext;
+}
+
 // Decrypts a skill body. Handles both encrypted and legacy plaintext bodies.
 // Throws if SKILLS_ENCRYPTION_KEY is not set or decryption fails.
 export function decryptSkillBody(stored: string): string {

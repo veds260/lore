@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 
-type Choice = 'claude' | 'codex' | 'api';
+type Choice = 'claude' | 'codex' | 'api' | 'fake';
 type KeyProvider = 'anthropic' | 'openai' | 'openrouter';
 
 interface LoginRun {

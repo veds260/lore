@@ -60,3 +60,8 @@ AGENTS.md
 .hermes/
 .claude/
 .install.log
+
+# playwright
+/playwright-report/
+/test-results/
+/blob-report/

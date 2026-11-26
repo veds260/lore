@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cliInfo, cliStatus, createCliProvider, detectClis, loginState, type CliKind, type CliStatus, type LoginRun } from './cli';
 import { createHttpProvider, type Backend } from './http';
+import { createFakeProvider } from './fake';
 import type { GenerateOptions, Provider } from './types';
 import { ProviderError } from './types';
 
@@ -10,7 +11,8 @@ export { ProviderError } from './types';
 /**
  * Picks how Lore talks to a model, in this order:
  *
- *   1. LORE_PROVIDER in the environment: claude, codex, cli or api.
+ *   1. LORE_PROVIDER in the environment: claude, codex, cli or api. `fake` is a
+ *      canned test double for end-to-end tests, refused in production.
  *   2. The choice made on the setup screen, saved in the database.
  *   3. An API key in the environment.
  *   4. An agent CLI on PATH (claude, then codex).
@@ -20,14 +22,18 @@ export { ProviderError } from './types';
  * ways out.
  */
 
-export type BackendChoice = CliKind | 'api';
+export type BackendChoice = CliKind | 'api' | 'fake';
 const CHOICE_SETTING = 'model_backend';
 const CHOICE_CACHE_MS = 30_000;
 let choiceCache: { value: BackendChoice | null; at: number } | null = null;
 
-function asChoice(v: string | undefined | null): BackendChoice | null {
+function asChoice(v: string | undefined | null): Exclude<BackendChoice, 'fake'> | null {
   const x = v?.trim().toLowerCase();
   return x === 'claude' || x === 'codex' || x === 'api' ? x : null;
+}
+
+function fakePinned(): boolean {
+  return process.env.LORE_PROVIDER?.trim().toLowerCase() === 'fake';
 }
 
 async function savedChoice(): Promise<BackendChoice | null> {
@@ -109,19 +115,26 @@ export async function backendOptions(): Promise<{ options: BackendOption[]; acti
       account: keyed ? `${KEY_NAMES[keyed.backend]} key ending ${keyed.key.slice(-4)}` : undefined,
     },
   ];
+  if (fakePinned()) {
+    options.push({
+      id: 'fake', label: 'Fake model', plan: 'Canned replies for tests, set by LORE_PROVIDER=fake', available: true,
+      installed: true, signedIn: true,
+    });
+  }
   let active: BackendChoice | null = null;
   try {
     active = choiceOf(await resolveProvider());
   } catch {
     active = null;
   }
-  return { options, active, pinned: Boolean(asChoice(process.env.LORE_PROVIDER) || process.env.LORE_PROVIDER?.trim().toLowerCase() === 'cli') };
+  return { options, active, pinned: Boolean(asChoice(process.env.LORE_PROVIDER) || fakePinned() || process.env.LORE_PROVIDER?.trim().toLowerCase() === 'cli') };
 }
 
 const KEY_NAMES: Record<Backend, string> = { anthropic: 'Anthropic', openai: 'OpenAI', openrouter: 'OpenRouter' };
 const KEY_ENV: Record<Backend, string> = { anthropic: 'ANTHROPIC_API_KEY', openai: 'OPENAI_API_KEY', openrouter: 'OPENROUTER_API_KEY' };
 
 function choiceOf(p: Provider): BackendChoice {
+  if (p.id === 'fake') return 'fake';
   return p.id === 'http' ? 'api' : p.label.includes('(codex)') ? 'codex' : 'claude';
 }
 
@@ -256,6 +269,11 @@ function keyBackend(): { backend: Backend; key: string } | null {
 
 export async function resolveProvider(): Promise<Provider> {
   if (cached) return cached;
+
+  if (fakePinned()) {
+    cached = createFakeProvider();
+    return cached;
+  }
 
   const envPin = process.env.LORE_PROVIDER?.trim().toLowerCase();
   const choice = asChoice(envPin) ?? (envPin === 'cli' ? null : await savedChoice());

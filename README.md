@@ -126,7 +126,7 @@ Lore ships an MCP server, so Claude can read your voice and write in it without
 you leaving the chat.
 
 ```bash
-claude mcp add lore -- npm --prefix /path/to/lore run mcp
+claude mcp add lore -- npm --prefix /path/to/lore run --silent mcp
 ```
 
 Claude Desktop wants the same thing in its config file instead:

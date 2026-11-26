@@ -778,10 +778,13 @@ export async function synthesizeInterview(sessionId: string): Promise<void> {
       db.update(brands)
         .set(brandUpdate)
         .where(eq(brands.id, session.brandId)),
-      db.update(interviewSessions)
-        .set({ status: 'completed', completedAt: now, transcriptMarkdown: transcript, synthesisStatus: 'completed' })
-        .where(eq(interviewSessions.id, sessionId)),
     ]);
+
+    // Only after the ideas are written: the interview page and the board read
+    // 'completed' as "the ideas are there", so it must not land before them.
+    await db.update(interviewSessions)
+      .set({ status: 'completed', completedAt: now, transcriptMarkdown: transcript, synthesisStatus: 'completed' })
+      .where(eq(interviewSessions.id, sessionId));
 
     // Fire-and-forget: re-synthesize voice document with new interview material
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXTAUTH_URL ?? '';

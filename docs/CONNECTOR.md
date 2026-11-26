@@ -9,7 +9,7 @@ straight to your local database and model backend, which means it inherits whate
 Claude Code:
 
 ```bash
-claude mcp add lore -- npm --prefix /path/to/lore run mcp
+claude mcp add lore -- npm --prefix /path/to/lore run --silent mcp
 ```
 
 Claude Desktop, in `claude_desktop_config.json`:

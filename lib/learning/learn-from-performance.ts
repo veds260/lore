@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { ownPosts, skills } from '@/lib/db/schema';
 import { and, eq, gte } from 'drizzle-orm';
 import { callAI, parseJSON, MODEL_EXTRACT } from '@/lib/ai';
-import { encryptSkillBody } from '@/lib/skills-crypto';
+import { sealSkillBody } from '@/lib/skills-crypto';
 import { modelAvailable } from '@/lib/providers';
 import { triggerConsolidate } from '@/lib/learning/learn-rule';
 
@@ -83,7 +83,7 @@ Return ONLY a JSON object, or the literal text null:
       scope: 'brand',
       name: parsed.name,
       kind,
-      body: encryptSkillBody(`${parsed.body} (Worked on ${platformLabel}: ${opts.multiplier.toFixed(1)}x the usual engagement.)`),
+      body: sealSkillBody(`${parsed.body} (Worked on ${platformLabel}: ${opts.multiplier.toFixed(1)}x the usual engagement.)`),
       status: 'active',
       // Lower than an explicit edit (0.7): one outlier is a signal, not proof.
       confidence: 0.65,

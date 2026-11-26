@@ -5,7 +5,7 @@ import { CommandBlock } from '@/components/marketing/command-block';
 
 const OPTIONS = [
   { id: 'terminal', label: 'Terminal', command: 'curl -fsSL https://raw.githubusercontent.com/veds260/lore/main/install.sh | sh', note: 'Installs it, then opens your browser to finish setup' },
-  { id: 'claude', label: 'Inside Claude', command: 'claude mcp add lore -- npm --prefix ~/lore run mcp', note: 'Run this after installing and Claude can write in your voice' },
+  { id: 'claude', label: 'Inside Claude', command: 'claude mcp add lore -- npm --prefix ~/lore run --silent mcp', note: 'Run this after installing and Claude can write in your voice' },
 ];
 
 export function InstallPicker() {

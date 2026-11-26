@@ -3,7 +3,7 @@ import { skills } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { callAI, parseJSON, MODEL_EXTRACT } from '@/lib/ai';
 import { SHORT_TEXT_BANS } from '@/lib/craft-rules';
-import { encryptSkillBody, decryptSkillBody } from '@/lib/skills-crypto';
+import { sealSkillBody, decryptSkillBody } from '@/lib/skills-crypto';
 import { mirrorSelfLearningIntoVault } from '@/lib/vault/sync';
 import { modelAvailable } from '@/lib/providers';
 
@@ -158,7 +158,7 @@ Return ONLY JSON: {"action": "CONTRADICT"|"REPLACE"|"NEW", "supersedes_index": n
       scope: 'brand',
       name: parsed.name,
       kind,
-      body: encryptSkillBody(body),
+      body: sealSkillBody(body),
       status: 'active',
       confidence: 0.7,
       source: 'auto',

@@ -19,7 +19,8 @@
     "test:pairing": "tsx tests/pairing.test.ts",
     "test:platform": "tsx tests/platform.test.ts",
     "test:booth": "tsx tests/booth.test.ts",
-    "test": "tsx tests/pairing.test.ts && tsx tests/platform.test.ts && tsx tests/booth.test.ts",
+    "test": "tsx tests/pairing.test.ts && tsx tests/platform.test.ts && tsx tests/booth.test.ts && tsx tests/fake-provider.test.ts",
+    "test:e2e": "tsx tests/e2e/run.ts",
     "setup": "tsx scripts/predev.ts && drizzle-kit push",
     "mcp": "tsx mcp/server.mts",
     "password:reset": "tsx scripts/password-reset.ts"
@@ -56,6 +57,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
