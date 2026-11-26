@@ -24,6 +24,8 @@ export type AgentAction =
   | { tool: 'list_ideas' }
   | { tool: 'list_drafts' }
   | { tool: 'help' }
+  | { tool: 'learn_edit'; revised: string; draftId?: string; platform?: 'twitter' | 'linkedin' }
+  | { tool: 'remember_rule'; note: string }
   | { tool: 'reply'; text: string };
 
 interface HistoryEntry {
@@ -128,13 +130,22 @@ The user just sent a message. Decide what to do. Pick exactly ONE tool to call. 
 
 7. help — show the bot's menu / capabilities. Use when user asks "what can you do", "help".
 
-8. reply — just send a chat message. No DB action.
+8. learn_edit — the user pasted THEIR edited version of a draft Lore wrote. Lore compares it to the draft and learns the rule.
+   Args: { "tool": "learn_edit", "revised": "<the user's edited post, verbatim>", "draftId": "<optional id from RECENT DRAFTS, default the most recent>", "platform": "twitter" | "linkedin" (optional) }
+   Use when the message is a full post that reads like a reworked version of a recent draft, or the user says "here's my version", "i changed it to", "posted this instead".
+
+9. remember_rule — the user is correcting how Lore writes, in plain words. Stored as a rule for every future draft.
+   Args: { "tool": "remember_rule", "note": "<the instruction, in their words>" }
+   Use for pushback like "never start with a question", "too long", "don't use the word leverage", "stop putting the product in every post", "that sounds like AI". If they ALSO ask for a new draft in the same message, prefer generate_post.
+
+10. reply — just send a chat message. No DB action.
    Args: { "tool": "reply", "text": "<message to send>" }
    Use for: greetings, clarifying questions back, "I don't understand" responses, casual back-and-forth.
 
 ## RULES
 
 - Default to save_idea for any substantive content. Only generate_post when the user explicitly commands a draft.
+- A pasted post that closely resembles a RECENT DRAFT is an edit (learn_edit), not an idea. Criticism of how a draft is written is remember_rule, not save_idea.
 - "Draft it" / "generate it" / "write the post" — they're talking about the MOST RECENT idea unless they reference a specific one.
 - "Show me the 2nd one" / "show me #3" — look at the LAST BOT MESSAGE in history. If it showed a list of drafts, use show_draft with the matching id. If it was a list of ideas, use show_idea.
 - Never invent ids — only use ids that appear in RECENT IDEAS or RECENT DRAFTS below.
@@ -219,6 +230,20 @@ function validateAction(action: AgentAction, ctx: AgentContext, userMessage: str
     case 'list_ideas':
     case 'list_drafts':
     case 'help':
+      return action;
+
+    case 'learn_edit':
+      if (!action.revised || typeof action.revised !== 'string') return { tool: 'save_idea', content: userMessage };
+      if (ctx.recentDrafts.length === 0) return { tool: 'save_idea', content: userMessage };
+      return {
+        tool: 'learn_edit',
+        revised: action.revised,
+        draftId: action.draftId && ctx.recentDrafts.some(d => d.id === action.draftId) ? action.draftId : undefined,
+        platform: action.platform === 'linkedin' || action.platform === 'twitter' ? action.platform : undefined,
+      };
+
+    case 'remember_rule':
+      if (!action.note || typeof action.note !== 'string') return { tool: 'remember_rule', note: userMessage };
       return action;
 
     case 'reply':

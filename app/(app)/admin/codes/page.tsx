@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { AdminNav } from '@/components/admin/users-client';
+import { AccessRequests } from '@/components/admin/access-requests';
 import { Loader2, Copy, CheckCheck } from 'lucide-react';
 
 interface InviteCode {
@@ -91,6 +92,8 @@ export default function AdminCodesPage() {
 
       <div className="mt-6 space-y-8">
 
+        <AccessRequests />
+
         {/* Create new code */}
         <section>
           <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
@@ -122,9 +125,9 @@ export default function AdminCodesPage() {
                   onChange={e => setForm(f => ({ ...f, planTier: e.target.value }))}
                   className="w-full px-3 py-2 border border-border rounded-md bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 >
-                  <option value="pro">Pro ($199)</option>
-                  <option value="growth">Growth ($499)</option>
-                  <option value="agency">Agency ($799)</option>
+                  <option value="pro">Pro (2,000 credits/mo)</option>
+                  <option value="growth">Growth (5,000 credits/mo)</option>
+                  <option value="agency">Agency (unlimited, 5 brands)</option>
                 </select>
               </div>
               <div>

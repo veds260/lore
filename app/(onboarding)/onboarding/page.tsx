@@ -1,5 +1,6 @@
 'use client';
 
+import { RequestAccess } from '@/components/request-access';
 import { useState, useRef, useEffect, forwardRef, KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronRight, ChevronLeft, Check, Loader2, X, Plus, Upload, AlertCircle, Copy, CheckCheck, Bot, FileText, Mic2, Wand2 } from 'lucide-react';
@@ -325,7 +326,7 @@ function CodeGate({ onAccepted }: { onAccepted: () => void }) {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight mb-1">Enter your invite code</h1>
         <p className="text-sm text-muted-foreground">
-          Lore is invite-only right now. Enter your code to get started.
+          Lore is invite-only for now. Enter your code, or ask for one below.
         </p>
       </div>
       <div className="space-y-3">
@@ -348,6 +349,9 @@ function CodeGate({ onAccepted }: { onAccepted: () => void }) {
           {loading ? 'Checking...' : 'Continue'}
         </button>
       </div>
+      <div className="pt-2 border-t border-border">
+        <RequestAccess signedIn />
+      </div>
     </div>
   );
 }
@@ -359,14 +363,22 @@ export default function OnboardingPage() {
   const isNewBrand = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('newBrand') === 'true';
   const [codeAccepted, setCodeAccepted] = useState(false);
   const [checkingPlan, setCheckingPlan] = useState(true);
+  const [redirecting, setRedirecting] = useState(false);
   const [hasBrand, setHasBrand] = useState(false);
   const [step, setStep] = useState(0);
   const [state, setState] = useState<WizardState>(INITIAL);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [method, setMethod] = useState<'picker' | 'upload' | 'interview' | 'wizard'>('picker');
+  // ?method=upload lets the chat setup link straight to the ChatGPT/Claude prompt screen.
+  const [method, setMethod] = useState<'picker' | 'upload' | 'interview' | 'wizard'>(() => {
+    if (typeof window === 'undefined') return 'picker';
+    const m = new URLSearchParams(window.location.search).get('method');
+    return m === 'upload' || m === 'interview' || m === 'wizard' ? m : 'picker';
+  });
+  const [voiceAvailable, setVoiceAvailable] = useState(true);
   const [interviewName, setInterviewName] = useState('');
   const [interviewHandle, setInterviewHandle] = useState('');
+  const [pasted, setPasted] = useState('');
 
   // Skip code gate if paid; skip wizard if brand already exists (jump to interview step).
   // Also carries the handle typed on the landing page's hero, so nobody types it twice.
@@ -381,12 +393,16 @@ export default function OnboardingPage() {
       })
       .catch(() => {});
 
+    fetch('/api/voice/stt/available').then(r => setVoiceAvailable(r.ok)).catch(() => setVoiceAvailable(false));
+
     fetch('/api/profile')
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (!data) return;
         if (data.inviteRequired === false || (data.planTier && data.planTier !== 'free')) setCodeAccepted(true);
-        if (data.brandId && !isNewBrand) { setHasBrand(true); setStep(TOTAL - 1); setMethod('wizard'); }
+        // Already set up (a reload, or a stale link): the board is the right place, not the
+        // last wizard screen with none of their answers loaded.
+        if (data.brandId && !isNewBrand) { setRedirecting(true); router.replace('/board'); return; }
       })
       .catch(() => {})
       .finally(() => setCheckingPlan(false));
@@ -485,12 +501,17 @@ export default function OnboardingPage() {
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    await parseProfileText(await file.text(), 'Could not read file');
+  }
+
+  // Shared by the file picker and the paste box: most people just copy the chat answer.
+  async function parseProfileText(text: string, failMessage = 'Could not read that') {
+    if (!text.trim()) return;
     setParsing(true);
     setParseError('');
     setMissingFields([]);
 
     try {
-      const text = await file.text();
       const res = await fetch('/api/onboarding/parse-profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -526,7 +547,7 @@ export default function OnboardingPage() {
         setStep(TOTAL - 1);
       }
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'Could not read file');
+      setParseError(err instanceof Error ? err.message : failMessage);
     } finally {
       setParsing(false);
       // Reset file input so same file can be re-uploaded
@@ -564,6 +585,7 @@ export default function OnboardingPage() {
           const data = await brandRes.json().catch(() => ({}));
           throw new Error((data as { error?: string }).error ?? 'Failed to create brand');
         }
+        setHasBrand(true);
       }
 
       // Start the first interview session, this IS the voice setup
@@ -590,8 +612,8 @@ export default function OnboardingPage() {
       if (interviewRes.status === 402) {
         throw new Error(
           errData.type === 'insufficient_credits'
-            ? 'Out of credits. Top up to continue.'
-            : 'Your plan does not include interviews. Upgrade to continue.'
+            ? 'Out of credits for this month. You can ask for more in Settings.'
+            : 'Interviews are not on your plan yet. Pick another setup option, or fill out the form.'
         );
       }
       throw new Error(errData.error ?? 'Could not start interview. Try again.');
@@ -612,7 +634,7 @@ export default function OnboardingPage() {
     strongBelief:  'A strong belief',
   };
 
-  if (checkingPlan) return null;
+  if (checkingPlan || redirecting) return null;
 
   if (!codeAccepted) {
     return <CodeGate onAccepted={() => setCodeAccepted(true)} />;
@@ -646,24 +668,26 @@ export default function OnboardingPage() {
               <FileText size={16} className="text-foreground/70" />
               <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Already on ChatGPT?</span>
             </div>
-            <p className="text-base font-semibold text-foreground mb-1">Copy a prompt → upload a file</p>
+            <p className="text-base font-semibold text-foreground mb-1">Copy a prompt, paste the answer</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              We give you a prompt to paste into ChatGPT or Claude. Save its answer, upload here, done.
+              We give you a prompt for ChatGPT or Claude. Paste what it says back here, done.
             </p>
           </button>
 
           {/* Option 2: Voice interview, talk to Lore directly */}
           <button
             onClick={() => setMethod('interview')}
-            className="group relative bg-card border-2 border-foreground/30 rounded-xl p-6 text-left hover:border-foreground transition-colors"
+            className={`group relative bg-card rounded-xl p-6 text-left transition-colors ${voiceAvailable ? 'border-2 border-foreground/30 hover:border-foreground' : 'border border-border hover:border-muted-foreground/40'}`}
           >
             <div className="flex items-center gap-2 mb-3">
               <Mic2 size={16} className="text-foreground" />
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-foreground/60">Recommended</span>
+              {voiceAvailable && <span className="text-[10px] font-semibold uppercase tracking-wide text-foreground/60">Recommended</span>}
             </div>
-            <p className="text-base font-semibold text-foreground mb-1">Talk to Lore for 10 minutes</p>
+            <p className="text-base font-semibold text-foreground mb-1">{voiceAvailable ? 'Talk to Lore for 10 minutes' : 'Answer 9 questions from Lore'}</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              An AI-led voice interview. Just answer the questions out loud. Lore pulls everything it needs from your answers.
+              {voiceAvailable
+                ? 'An AI-led voice interview. Just answer the questions out loud. Lore pulls everything it needs from your answers.'
+                : 'Lore asks, you type. Voice answers are off on this install, so this one is typed.'}
             </p>
           </button>
         </div>
@@ -691,9 +715,9 @@ export default function OnboardingPage() {
           <ChevronLeft size={12} /> Back
         </button>
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight mb-1">Upload a file about you</h1>
+          <h1 className="text-2xl font-semibold tracking-tight mb-1">Tell Lore about you with ChatGPT or Claude</h1>
           <p className="text-sm text-muted-foreground">
-            Markdown, text, or anything you have. We&apos;ll extract what we need.
+            Copy the prompt, paste it into the chat you already use, then paste its answer here.
           </p>
         </div>
 
@@ -701,8 +725,8 @@ export default function OnboardingPage() {
           <div className="flex items-start gap-3 mb-3">
             <Bot size={15} className="text-foreground/70 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-foreground">Don&apos;t have one ready?</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Copy this prompt into ChatGPT or Claude. Upload its response back here.</p>
+              <p className="text-sm font-medium text-foreground">1. Copy this prompt</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Paste it into ChatGPT or Claude. It answers from what it already knows about you.</p>
             </div>
           </div>
           <button
@@ -714,6 +738,26 @@ export default function OnboardingPage() {
           </button>
         </div>
 
+        <div className="mb-4">
+          <p className="text-sm font-medium text-foreground mb-2">2. Paste its answer</p>
+          <textarea
+            value={pasted}
+            onChange={e => setPasted(e.target.value)}
+            rows={8}
+            placeholder="Paste the whole answer here"
+            className="w-full px-3 py-2.5 border border-border rounded-md bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+          <button
+            onClick={() => parseProfileText(pasted)}
+            disabled={parsing || pasted.trim().length < 40}
+            className="mt-2 w-full flex items-center justify-center gap-2 text-sm px-5 py-2.5 bg-foreground text-background rounded-md font-medium hover:opacity-90 transition-opacity disabled:opacity-35"
+          >
+            {parsing && <Loader2 size={14} className="animate-spin" />}
+            {parsing ? 'Reading it...' : 'Continue'}
+          </button>
+        </div>
+
+        <p className="text-xs text-muted-foreground text-center mb-2">or upload a file instead</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -724,7 +768,7 @@ export default function OnboardingPage() {
         <button
           onClick={() => fileInputRef.current?.click()}
           disabled={parsing}
-          className="w-full border-2 border-dashed border-border rounded-lg py-12 hover:border-foreground/40 transition-colors flex flex-col items-center gap-2 disabled:opacity-50"
+          className="w-full border-2 border-dashed border-border rounded-lg py-6 hover:border-foreground/40 transition-colors flex flex-col items-center gap-2 disabled:opacity-50"
         >
           {parsing ? (
             <Loader2 size={20} className="animate-spin text-muted-foreground" />
@@ -802,7 +846,10 @@ export default function OnboardingPage() {
         {error && (
           <div className="mt-3 flex items-start gap-2 text-xs text-destructive bg-destructive/5 border border-destructive/20 rounded-md px-3 py-2.5">
             <AlertCircle size={13} className="shrink-0 mt-0.5" />
-            {error}
+            <span>
+              {error}
+              {hasBrand && <> <a href="/board" className="underline underline-offset-2 text-foreground">Go to your board</a></>}
+            </span>
           </div>
         )}
       </div>
@@ -1303,7 +1350,17 @@ export default function OnboardingPage() {
             </div>
           </div>
 
-          {error && <p className="text-sm text-destructive text-center">{error}</p>}
+          {error && (
+            <p className="text-sm text-destructive text-center">
+              {error}
+              {hasBrand && (
+                <>
+                  {' '}
+                  <a href="/board" className="underline underline-offset-2 text-foreground">Go to your board</a>
+                </>
+              )}
+            </p>
+          )}
         </div>
       )}
 

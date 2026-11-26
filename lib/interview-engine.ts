@@ -579,6 +579,8 @@ For each angle:
 - "category": hot_take | story | lesson | prediction | how_to | values
 - "source": the key quote or moment this draws from (10-20 words)
 
+Use only what they actually said. Never add numbers, hours, people, places or events that are not in the transcript, even plausible ones.
+
 ${SHORT_TEXT_BANS}
 
 Return ONLY a JSON array:

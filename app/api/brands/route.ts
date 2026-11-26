@@ -5,7 +5,8 @@ import { brands, skills, users } from '@/lib/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { syncBrandTweets, quickSyncBrandTweets } from '@/lib/sync-brand-tweets';
 import { setActiveBrandCookie } from '@/lib/active-brand';
-import { PLAN_CONFIG } from '@/lib/plans';
+import { PLAN_CONFIG, isHosted } from '@/lib/plans';
+import { isAdminEmail } from '@/lib/mail';
 import { enrichBrand } from '@/lib/enrich-brand';
 import { recordCost } from '@/lib/credits';
 import { xAvailable } from '@/lib/twitterapi';
@@ -55,6 +56,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const userId = session.user.id;
+
+  // Hosted service is invite-only. The onboarding screen asks for a code, and this is the
+  // server-side half of that gate, so a free account can't skip the screen.
+  if (isHosted() && !isAdminEmail(session.user.email)) {
+    const [gate] = await db.select({ planTier: users.planTier }).from(users).where(eq(users.id, userId)).limit(1);
+    if ((gate?.planTier ?? 'free') === 'free') {
+      return NextResponse.json({ error: 'Enter your invite code first.', type: 'invite_required' }, { status: 403 });
+    }
+  }
 
   const body = await req.json().catch(() => null);
   const parsed = CreateBrandSchema.safeParse(body);

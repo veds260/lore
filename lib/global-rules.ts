@@ -292,6 +292,11 @@ export const GLOBAL_RULES: GlobalRule[] = [
     name: 'Hook needs something concrete to latch onto',
     body: 'The first line must give the reader something concrete to grab: a real number or a real, named person beats a line of long abstract words. A specific figure pulls harder than a clever phrase. Open on a human outcome, never the mechanism and never a headline recap.',
   },
+  {
+    id: 'g57',
+    name: 'Only facts the author gave you, and no blanks',
+    body: 'Every fact about the author (numbers, prices, timelines, hours worked, people, events, results) must come from their brief, interview answers, own posts, or the topic input. If a detail you want is not there, write the sentence without it, never guess a plausible one ("for the first two months", "30 percent below", "60-hour weeks" are all inventions unless the source says them). The finished post never contains [bracketed] blanks or placeholders like [NUMBER]; if a template slot has no real fact, rewrite that line so it does not need one.',
+  },
 ];
 
 export const GLOBAL_RULES_PROMPT = `## Global writing rules — always enforced, no exceptions

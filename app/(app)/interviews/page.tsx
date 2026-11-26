@@ -80,8 +80,8 @@ export default function InterviewsPage() {
       if (!res.ok) {
         if (res.status === 402) {
           setStartError(data.quota === 0
-            ? 'Interviews are not available on the free plan. Upgrade to get access.'
-            : `You've used all ${data.quota} interviews for this month. Upgrade your plan for more.`);
+            ? 'Interviews need an invite code. Ask for one in Settings.'
+            : `You've used all ${data.quota} interviews for this month. Ask for more in Settings if you need another.`);
         } else if (res.status === 503) {
           setStartError('Interview service is not configured yet. Check back soon.');
         } else {
@@ -157,7 +157,7 @@ export default function InterviewsPage() {
           )}
         </div>
         {(exhausted || limitReached) && (
-          <a href="/settings" className="text-xs text-primary underline underline-offset-2 shrink-0">Upgrade</a>
+          <a href="/settings" className="text-xs text-primary underline underline-offset-2 shrink-0">Settings</a>
         )}
       </div>
 
@@ -196,10 +196,10 @@ export default function InterviewsPage() {
           icon={Mic2}
           title="No interviews yet"
           description={exhausted
-            ? 'Interviews are not on the free plan. Upgrade and Lore will start surfacing the angles only you can write.'
+            ? 'Interviews need an invite code. Once you have one, Lore will start surfacing the angles only you can write.'
             : 'Start your first interview. Lore will ask 8 to 12 questions, pull out the best stories, and turn them into ideas you can post.'}
           primary={exhausted
-            ? { label: 'Upgrade plan', href: '/settings' }
+            ? { label: 'Open Settings', href: '/settings' }
             : { label: starting ? 'Starting...' : 'Start interview', onClick: handleStart, loading: starting || limitReached }}
         />
       ) : (

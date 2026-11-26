@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { ownPosts, brands, followerSnapshots } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
+import { openToken } from '@/lib/token-crypto';
 
 interface UgcPost {
   id: string;
@@ -24,7 +25,7 @@ async function refreshIfNeeded(brandId: string, brand: {
   linkedinTokenExpiresAt: Date | null;
 }): Promise<string | null> {
   const expiresAt = brand.linkedinTokenExpiresAt?.getTime() ?? 0;
-  if (expiresAt - Date.now() > 5 * 60 * 1000) return brand.linkedinAccessToken;
+  if (expiresAt - Date.now() > 5 * 60 * 1000) return openToken(brand.linkedinAccessToken);
 
   if (!brand.linkedinRefreshToken) return null;
   try {

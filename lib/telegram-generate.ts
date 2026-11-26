@@ -1,3 +1,5 @@
+import { buildLinkedinSection } from '@/lib/linkedin-playbook';
+import { provenHooksBlock } from '@/lib/hook-library';
 import { and, eq, notInArray, gte } from 'drizzle-orm';
 import { db } from './db';
 import { brands, postPatterns, templateUsage } from './db/schema';
@@ -66,6 +68,7 @@ export async function quickGenerate(
       styleGuideMd: brands.styleGuideMd,
       name: brands.name,
       niche: brands.niche,
+      handle: brands.handle,
     })
     .from(brands)
     .where(eq(brands.id, brandId))
@@ -111,15 +114,21 @@ ${liTemplate.example}` : ''}
 HARD RULES:
 - The LinkedIn post MUST follow this template's structural beats — same number of sections, same hook shape, same closer energy.
 - Vary the actual words and the angle. Don't be robotic about it. The template is the SHAPE; the voice is yours.
-- Single-sentence paragraphs (each sentence on its own line, blank line between) unless the template says otherwise.
+- Spacious blocks of 1 to 3 sentences with a blank line between them, unless the template says otherwise.
 - No em dashes. No hashtags. No rhetorical-question hooks. No "isn't X. It's Y." substitution. No "didn't X. they Y." pattern.` : '';
 
   // Build platform-specific write instruction + output schema
   const writeTask = platform === 'twitter'
     ? `Write ONE X (Twitter) post on that topic. Punchy, specific, no generic openings.`
     : platform === 'linkedin'
-    ? `Write ONE LinkedIn post on that topic. LinkedIn-shaped: spacious paragraphs (each sentence on its own line with blank line between), opening hook in 1-2 lines, narrative or framework in the body, sharp aphoristic closer. Not the same as a tweet — longer, more structured. No hashtags. No "As a [title], I..." opener.`
-    : `Write ONE X (Twitter) post and ONE LinkedIn post on that topic. Both punchy, specific, no generic openings. Both in the creator's voice but firmly on the stated subject.`;
+    ? `Write ONE LinkedIn post on that topic.`
+    : `Write ONE X (Twitter) post and ONE LinkedIn post on that topic. They must be DIFFERENT posts, not the same text reformatted. Both specific, no generic openings, both in the creator's voice and firmly on the stated subject.`;
+
+  const hooksBlock = await provenHooksBlock({ handle: brand.handle ?? null, niche: brand.niche ?? null, topic });
+
+  const linkedinPlaybook = (platform === 'linkedin' || platform === 'both')
+    ? buildLinkedinSection({ withMenu: !liTemplate })
+    : '';
 
   const outputSchema = platform === 'twitter'
     ? `{"twitter":"..."}`
@@ -154,7 +163,8 @@ ${GLOBAL_RULES_PROMPT}
 
 ${craftRules}
 ${templateBlock}
-
+${linkedinPlaybook ? `\n${linkedinPlaybook}\n` : ''}
+${hooksBlock ? `\n${hooksBlock}\n` : ''}
 ## Reminder
 The post must be about: ${topic.slice(0, 500)}
 

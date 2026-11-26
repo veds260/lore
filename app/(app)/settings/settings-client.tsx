@@ -1,5 +1,7 @@
 'use client';
 
+import { RequestAccess } from '@/components/request-access';
+
 import { useState, useEffect } from 'react';
 import { signOut } from 'next-auth/react';
 import Link from 'next/link';
@@ -24,69 +26,13 @@ const ALL_CATEGORIES: { id: string; label: string; description: string }[] = [
   { id: 'case-study', label: 'Case Study', description: 'Data-backed before/after outcomes' },
 ];
 
-const PLANS = [
-  {
-    id: 'base',
-    label: 'Creator',
-    price: '$99',
-    period: '/mo',
-    credits: 'Board only · no AI credits',
-    features: [
-      '1 brand',
-      '3 post ideas/day · 5 edits/day',
-      '2 AI interviews/month',
-      'Learns and matches your voice',
-      'Tracks what actually performs',
-    ],
-  },
-  {
-    id: 'pro',
-    label: 'Pro',
-    price: '$199',
-    period: '/mo',
-    highlight: false,
-    credits: '2,000 credits/mo · ~100 chat posts or 80 AI images',
-    features: [
-      'Everything in Creator',
-      'AI chat included',
-      '3 post ideas/day · 15 edits/day',
-      'Daily QRT and reaction opportunities',
-      'Competitor gap analysis',
-      'Priority support',
-    ],
-  },
-  {
-    id: 'growth',
-    label: 'Growth',
-    price: '$499',
-    period: '/mo',
-    highlight: true,
-    credits: '5,000 credits/mo · ~250 chat posts or 200 AI images',
-    features: [
-      'Everything in Pro',
-      '5 post ideas/day · 20 edits/day',
-      '4 AI interviews/month',
-      '2 strategy calls/month with a growth expert',
-      'Advanced analytics and content reviews',
-    ],
-  },
-  {
-    id: 'agency',
-    label: 'Agency',
-    price: '$799',
-    period: '/mo',
-    credits: 'Unlimited credits',
-    features: [
-      '5 brands',
-      'Everything in Growth',
-      'Unlimited post ideas and edits',
-      '10 AI interviews/month',
-      'Team seats · White-label · API access',
-    ],
-  },
-];
-
-const CURRENT_PLAN = 'base';
+const PLAN_NAMES: Record<string, string> = {
+  free: 'Free',
+  base: 'Creator',
+  pro: 'Pro',
+  growth: 'Growth',
+  agency: 'Agency',
+};
 
 const ACTION_LABELS: Record<string, string> = {
   chat_message:    'Chat message',
@@ -462,6 +408,84 @@ function CorrectionsSection() {
             <span className="text-xs text-[#529E63] ml-auto">{savedCount} rule{savedCount > 1 ? 's' : ''} added</span>
           )}
         </div>
+      </div>
+    </Section>
+  );
+}
+
+interface PostingState {
+  x: { available: boolean; connected: boolean; username: string | null };
+  linkedin: { available: boolean; connected: boolean; expired: boolean; expiresAt: string | null };
+}
+
+function PostingSection() {
+  const [st, setSt] = useState<PostingState | null>(null);
+  const [busy, setBusy] = useState<'x' | 'linkedin' | null>(null);
+  const [notice, setNotice] = useState('');
+
+  async function load() {
+    const res = await fetch('/api/auth/x/status');
+    if (res.ok) setSt(await res.json() as PostingState);
+  }
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      const q = new URLSearchParams(window.location.search);
+      if (q.get('x_connected')) setNotice('X connected. Scheduled posts now go out on their own.');
+      else if (q.get('li_connected')) setNotice('LinkedIn connected. Scheduled posts now go out on their own.');
+      else if (q.get('x_error') || q.get('li_error')) setNotice("That didn't connect. Try again.");
+      return load();
+    });
+  }, []);
+
+  async function disconnect(which: 'x' | 'linkedin') {
+    setBusy(which);
+    await fetch(which === 'x' ? '/api/auth/x/status' : '/api/auth/linkedin/status', { method: 'DELETE' }).catch(() => {});
+    await load();
+    setBusy(null);
+  }
+
+  if (!st || (!st.x.available && !st.linkedin.available)) return null;
+
+  const row = 'flex items-center justify-between gap-4 border border-border rounded-md px-4 py-3 bg-card';
+  const btn = 'text-xs px-3 py-1.5 border border-border rounded-md text-foreground hover:border-muted-foreground/50 transition-colors disabled:opacity-50';
+  const liDays = st.linkedin.expiresAt ? Math.ceil((new Date(st.linkedin.expiresAt).getTime() - Date.now()) / 86400000) : null;
+
+  return (
+    <Section title="Posting">
+      <div id="posting" className="space-y-2">
+        <p className="text-xs text-muted-foreground mb-2">
+          Connect an account and scheduled posts go out on their own. Without it, Lore sends them to your Telegram to post yourself.
+        </p>
+        {notice && <p className="text-xs text-foreground">{notice}</p>}
+        {st.x.available && (
+          <div className={row}>
+            <div>
+              <p className="text-sm text-foreground">X</p>
+              <p className="text-xs text-muted-foreground">
+                {st.x.connected ? `Posting as @${st.x.username}. Posts with links still come to Telegram.` : 'Not connected'}
+              </p>
+            </div>
+            {st.x.connected
+              ? <button className={btn} disabled={busy === 'x'} onClick={() => disconnect('x')}>Disconnect</button>
+              : <a className={btn} href="/api/auth/x/connect">Connect X</a>}
+          </div>
+        )}
+        {st.linkedin.available && (
+          <div className={row}>
+            <div>
+              <p className="text-sm text-foreground">LinkedIn</p>
+              <p className="text-xs text-muted-foreground">
+                {st.linkedin.connected
+                  ? `Connected. LinkedIn makes you reconnect every 60 days${liDays !== null ? `, ${liDays} days left` : ''}.`
+                  : st.linkedin.expired ? 'Connection ran out. Reconnect to keep posting.' : 'Not connected'}
+              </p>
+            </div>
+            {st.linkedin.connected
+              ? <button className={btn} disabled={busy === 'linkedin'} onClick={() => disconnect('linkedin')}>Disconnect</button>
+              : <a className={btn} href="/api/auth/linkedin/connect">{st.linkedin.expired ? 'Reconnect' : 'Connect LinkedIn'}</a>}
+          </div>
+        )}
       </div>
     </Section>
   );
@@ -848,7 +872,7 @@ export function SettingsClient({ user }: { user: User }) {
           </div>
           <div className="py-3">
             <Link
-              href="/onboarding"
+              href="/onboarding?newBrand=true"
               className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               <Plus size={13} />
@@ -877,63 +901,25 @@ export function SettingsClient({ user }: { user: User }) {
       <CorrectionsSection />
 
       {/* Telegram */}
+      <PostingSection />
+
       <TelegramSection />
 
       {/* Credits and plans only exist on the hosted service */}
       {credits?.hosted !== false && <CreditsSection credits={credits} loading={creditsLoading} />}
 
-      {credits?.hosted !== false && (
+      {credits?.hosted !== false && credits && (
       <Section title="Plan">
-        <div className="space-y-2">
-          {PLANS.map(plan => {
-            const active = plan.id === CURRENT_PLAN;
-            return (
-              <div
-                key={plan.id}
-                className={`border rounded-md px-4 py-4 transition-colors ${
-                  active ? 'border-foreground bg-card' : 'border-border bg-card'
-                }`}
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{plan.label}</span>
-                    {active && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-foreground text-background">
-                        Current
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <span className="tabular text-lg font-semibold text-foreground">{plan.price}</span>
-                    <span className="text-xs text-muted-foreground">{plan.period}</span>
-                  </div>
-                </div>
-                {plan.credits && (
-                  <p className="text-xs text-muted-foreground mb-2">{plan.credits}</p>
-                )}
-                <ul className="space-y-1 mb-3">
-                  {plan.features.map(f => (
-                    <li key={f} className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Check size={11} className="text-muted-foreground/60 shrink-0" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                {!active && (
-                  <button className="text-xs px-3 py-1.5 border border-border rounded-md text-foreground hover:border-muted-foreground/50 transition-colors">
-                    Switch to {plan.label}
-                  </button>
-                )}
-              </div>
-            );
-          })}
+        <div className="border border-border rounded-md px-4 py-4 bg-card space-y-3">
+          <p className="text-sm text-foreground">
+            You&apos;re on <span className="font-semibold">{PLAN_NAMES[credits.plan] ?? credits.plan}</span>.
+            {' '}Lore is free while it&apos;s invite-only, so there&apos;s nothing to pay.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Credits refill on the 1st of each month. If you run out before then, ask and we&apos;ll top you up.
+          </p>
+          <RequestAccess kind="credits" signedIn />
         </div>
-        <p className="text-xs text-muted-foreground mt-3">
-          Billing managed via Stripe.{' '}
-          <button className="underline underline-offset-2 hover:text-foreground transition-colors">
-            View invoices
-          </button>
-        </p>
       </Section>
       )}
     </div>

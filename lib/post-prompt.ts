@@ -1,6 +1,7 @@
 // Shared post-generation prompt + viral-template engine. Extracted from app/api/generate so the
 // connector generates with the EXACT same engine as the native Lore board: one source of
 // truth for the prompt, the template/mirror-spec system, and template auto-pick/rotation.
+import { buildLinkedinSection } from '@/lib/linkedin-playbook';
 import { db } from '@/lib/db';
 import { brands, postPatterns, templateUsage } from '@/lib/db/schema';
 import { eq, and, gte, notInArray } from 'drizzle-orm';
@@ -99,7 +100,7 @@ ${pattern.coreInsight ? `### Why this works\n${pattern.coreInsight}` : ''}
 5. Blank lines between sections are mandatory — place them exactly where the template has them.
 6. The closer mirrors the template closer in length and register (punchline stays punchy, open-loop stays open).
 7. Do NOT add sentences the template doesn't have. Do NOT drop sentences it does.
-8. Fill [brackets] only. The surrounding words, connectives, and phrasing patterns are part of the structure — keep them.
+8. Fill [brackets] only, with real facts from the author's material. If there is no real fact for a bracket, rewrite that line so it needs none. The finished post has no brackets left. The surrounding words, connectives, and phrasing patterns are part of the structure — keep them.
 9. Match the phrasing register and sentence construction of each line. If the template opens with a declarative statement, open with a declarative statement — not a question. If it uses "Here's what X means:", carry that framing. If it builds with "First... Then... Finally...", keep that cadence. If sentences are clipped and direct, keep them clipped and direct. If they're flowing and subordinate-clause-heavy, match that. The goal is: someone reading your output and the template side-by-side should see the same phrasing DNA.
 ${pattern.closerType ? `10. Closer type: ${pattern.closerType}` : ''}`;
 }
@@ -143,8 +144,9 @@ export function buildPrompt(opts: {
   isNewsReaction?: boolean;
   brandNiche?: string | null;
   extraDirectives?: string; // measured layout signature etc. (connector parity)
+  linkedinFormat?: string | null; // force one LinkedIn format from lib/linkedin-playbook (id or name)
 }) {
-  const { topic, context, voiceGuide, brandName, guide, chat, directWrite, pattern, recentPostsContext, history, contentStyle, platform = 'both', isNewsReaction = false, brandNiche, extraDirectives } = opts;
+  const { topic, context, voiceGuide, brandName, guide, chat, directWrite, pattern, recentPostsContext, history, contentStyle, platform = 'both', isNewsReaction = false, brandNiche, extraDirectives, linkedinFormat } = opts;
   const styleDirective = CONTENT_STYLE_DIRECTIVE[contentStyle ?? 'mixed'] ?? CONTENT_STYLE_DIRECTIVE['mixed'];
   const craftRules = buildCraftRules({ brandNiche, isNewsReaction });
 
@@ -174,19 +176,17 @@ Your Twitter output MUST be broken into sections using \\n\\n (a blank line betw
   Last line (closer): the punchline, conclusion, or open loop — one final standalone line.
 A tweet with zero blank lines — one unbroken wall of text — is always wrong. Even a short 2-part tweet needs the hook separated from the rest.`;
 
-  const linkedinSection = `### LinkedIn version
-- Length: ${guide.linkedin}
-- Platform truth: LinkedIn readers expect more context and respond strongly to personal stories and concrete lessons.
-- For niche topics: frame the business or career angle first using a relatable professional scenario or client story.
-- Structure: opening hook (1-2 lines that stop the scroll) then narrative or context then core insight then takeaway.
-- No hashtag spam at the end. No "As a [title], I...". No generic advice listicles.`;
+  const linkedinSection = buildLinkedinSection({ lengthGuide: guide.linkedin, format: linkedinFormat });
+  // When a long-post template already sets the LinkedIn shape, keep the LinkedIn rules but drop the format menu.
+  const linkedinRulesOnly = buildLinkedinSection({ lengthGuide: guide.linkedin, withMenu: false });
 
   const platformInstructions = effectivePattern
     ? (() => {
         const isLongPost = effectivePattern.postType === 'long-post';
         const templateBlock = buildTemplateInstructions(effectivePattern);
-        if (isLongPost && includeLinkedin && includeTwitter) return `${twitterSection}\n\n${templateBlock}`;
+        if (isLongPost && includeLinkedin && includeTwitter) return `${twitterSection}\n\n${templateBlock}\n\n${linkedinRulesOnly}`;
         if (!isLongPost && includeTwitter && includeLinkedin) return `${templateBlock}\n\n${linkedinSection}`;
+        if (isLongPost && includeLinkedin) return `${templateBlock}\n\n${linkedinRulesOnly}`;
         return templateBlock;
       })()
     : `

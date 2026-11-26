@@ -50,6 +50,7 @@ export function DraftDrawer({ draft, onClose, onStatusChange, onContentChange, o
   const [scheduleAt, setScheduleAt] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const [scheduledOk, setScheduledOk] = useState(false);
+  const [scheduledAuto, setScheduledAuto] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [learningSuggestion, setLearningSuggestion] = useState<LearningSuggestion | null>(null);
   const [savingLearningSuggestion, setSavingLearningSuggestion] = useState(false);
@@ -317,6 +318,7 @@ export function DraftDrawer({ draft, onClose, onStatusChange, onContentChange, o
         setScheduleError(json.error ?? 'Could not save the reminder.');
         return;
       }
+      setScheduledAuto(!!json.autoPost);
       setScheduledOk(true);
     } catch {
       setScheduleError('Could not save the reminder.');
@@ -925,16 +927,18 @@ export function DraftDrawer({ draft, onClose, onStatusChange, onContentChange, o
                 </div>
               </div>
 
-              {/* Posting reminder */}
+              {/* Schedule: auto-posts when the account is connected, otherwise a reminder */}
               {draft.status !== 'posted' && (
                 <div className="pt-2 border-t border-border">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide block mb-2">Remind me to post this</span>
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide block mb-2">Schedule this</span>
                   {scheduleError && (
                     <p className="text-[11px] text-destructive mb-2">{scheduleError}</p>
                   )}
                   {scheduledOk ? (
                     <p className="text-xs text-[#529E63] flex items-center gap-1.5">
-                      <Check size={12} /> Reminder saved. If Telegram is linked, Lore sends you the post when it is time.
+                      <Check size={12} /> {scheduledAuto
+                        ? 'Scheduled. Lore posts it for you at that time.'
+                        : 'Saved. Lore sends it to your Telegram at that time so you can post it. Connect your account in Settings to have it posted for you.'}
                     </p>
                   ) : (
                     <div className="flex items-center gap-1.5">
@@ -950,7 +954,7 @@ export function DraftDrawer({ draft, onClose, onStatusChange, onContentChange, o
                         className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 border border-border rounded-md text-muted-foreground hover:text-foreground hover:border-muted-foreground/50 transition-colors disabled:opacity-50"
                       >
                         {scheduling ? <Loader2 size={12} className="animate-spin" /> : <CalendarClock size={12} />}
-                        Remind me
+                        Schedule
                       </button>
                     </div>
                   )}

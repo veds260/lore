@@ -19,8 +19,6 @@ export async function POST(req: NextRequest) {
     .select({
       id: brands.id,
       linkedinHandle: brands.linkedinHandle,
-      linkedinPersonId: brands.linkedinPersonId,
-      linkedinAccessToken: brands.linkedinAccessToken,
     })
     .from(brands)
     .where(and(eq(brands.userId, userId), eq(brands.isActive, true)))
@@ -28,13 +26,6 @@ export async function POST(req: NextRequest) {
 
   if (!brand?.linkedinHandle) {
     return NextResponse.json({ error: 'No LinkedIn handle set on brand' }, { status: 400 });
-  }
-
-  if (!brand.linkedinPersonId || !brand.linkedinAccessToken) {
-    return NextResponse.json({
-      error: 'LinkedIn account not connected. Go to Settings and click Connect LinkedIn.',
-      type: 'not_connected',
-    }, { status: 400 });
   }
 
   const scrapeLimit = await checkDailyScrapeLimit(userId);

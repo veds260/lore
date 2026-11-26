@@ -125,9 +125,14 @@ export async function GET(req: NextRequest) {
 // POST /api/viral-templates
 // Body: { content: string }
 // AI-extracts structural template from a post and saves it to postPatterns.
+// Admin only: postPatterns is the library every user's drafts read from.
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const admins = (process.env.ADMIN_EMAIL ?? '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+  if (!session.user.email || !admins.includes(session.user.email.toLowerCase())) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
 
   const body = await req.json().catch(() => ({}));
   const content = typeof body.content === 'string' ? body.content.trim() : '';

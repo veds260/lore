@@ -6,6 +6,7 @@ import { interviewSessions, users, brands } from '@/lib/db/schema';
 import { PLAN_CONFIG } from '@/lib/plans';
 import { generateQuestionsForSession } from '@/lib/interview-engine';
 import { z } from 'zod';
+import { requestOrigin } from '@/lib/request-origin';
 
 const StartSchema = z.object({
   brandId: z.string().uuid().optional(),
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
     sessionState: { currentIndex: 0, followUpCount: 0 },
   }).returning({ id: interviewSessions.id, shareToken: interviewSessions.shareToken });
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXTAUTH_URL ?? '';
+  const appUrl = requestOrigin(req);
   const shareUrl = `${appUrl}/interview/${shareToken}`;
 
   const questionsQueue = generatedQuestions.slice(0, 2).map((q: { question: string }) => q.question);

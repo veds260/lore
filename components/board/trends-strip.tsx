@@ -400,7 +400,7 @@ export function TrendsStrip({ onSaveDraft, profile }: TrendsStripProps) {
         if (data.type === 'daily_limit_reached') {
           setError('You\'ve refreshed Today\'s Pulse 5 times today. Come back tomorrow.');
         } else if (data.type === 'insufficient_credits') {
-          setError('Not enough credits to refresh. Upgrade your plan.');
+          setError('Not enough credits to refresh. You can ask for more in Settings.');
         } else {
           setError('Could not load trends.');
         }

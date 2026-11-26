@@ -8,8 +8,9 @@ const SIX_MONTHS_MS = 6 * 30 * 24 * 60 * 60 * 1000;
 // Reading someone's own posts is the first thing Lore does and the thing everything
 // else is built on, so an install with no X access has to hear about it. Returning 0
 // on its own looks exactly like an account that has never posted.
-export const NO_X_ACCESS =
-  'X lookups are not set up, so no posts were imported. Either put TWITTERAPI_IO_KEY in .env.local (key from twitterapi.io/dashboard), or open the setup page, go to Extras, pick Shared relay and unlock the free credits. Then sync the handle again.';
+export const NO_X_ACCESS = process.env.LORE_HOSTED === 'true'
+  ? 'Lore could not reach X just now, so no posts were imported. Sync the handle again in a few minutes.'
+  : 'X lookups are not set up, so no posts were imported. Either put TWITTERAPI_IO_KEY in .env.local (key from twitterapi.io/dashboard), or open the setup page, go to Extras, pick Shared relay and unlock the free credits. Then sync the handle again.';
 
 function warnNoX(where: string, handle: string): void {
   console.warn(`[${where}] @${handle.replace(/^@/, '')}: ${NO_X_ACCESS}`);

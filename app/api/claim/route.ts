@@ -6,7 +6,8 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
-  const form = await req.formData();
+  const form = await req.formData().catch(() => null);
+  if (!form) return seeOther('/claim?error=invalid');
   const field = (k: string) => String(form.get(k) ?? '');
   const token = field('token');
 

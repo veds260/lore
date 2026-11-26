@@ -16,7 +16,7 @@ export async function POST() {
   const token = generateLinkToken();
 
   await db.update(users)
-    .set({ telegramLinkToken: token, updatedAt: new Date() })
+    .set({ telegramLinkToken: token, telegramLinkTokenAt: new Date(), updatedAt: new Date() })
     .where(eq(users.id, session.user.id));
 
   return NextResponse.json({

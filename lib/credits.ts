@@ -391,3 +391,22 @@ export async function getRecentTransactions(userId: string, limit = 10) {
     .orderBy(desc(creditTransactions.createdAt))
     .limit(limit);
 }
+
+/** Add credits to a user's balance (admin top-up, plan change). Returns the new balance. */
+export async function grantCredits(userId: string, amount: number, action = 'admin_grant'): Promise<number> {
+  await getCredits(userId); // make sure the row exists and the period is current
+  const [row] = await db.update(userCredits)
+    .set({ balance: sql`${userCredits.balance} + ${amount}`, updatedAt: new Date() })
+    .where(eq(userCredits.userId, userId))
+    .returning({ balance: userCredits.balance });
+  if (!row) return 0;
+  await db.insert(creditTransactions).values({ userId, delta: amount, action, balanceAfter: row.balance });
+  return row.balance;
+}
+
+/** After a plan change mid-month, lift the balance to the new plan's allowance (never lowers it). */
+export async function topUpToPlan(userId: string): Promise<void> {
+  const state = await getCredits(userId);
+  if (state.isUnlimited || state.balance >= state.monthlyAllowance) return;
+  await grantCredits(userId, state.monthlyAllowance - state.balance, 'plan_change');
+}

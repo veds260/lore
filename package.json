@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "tsx scripts/predev.ts --dev",
+    "booth": "LORE_PROVIDER=claude tsx scripts/predev.ts --dev",
+    "booth:purge": "tsx scripts/booth-purge.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -16,7 +18,8 @@
     "relay:connect": "tsx scripts/relay-connect.ts",
     "test:pairing": "tsx tests/pairing.test.ts",
     "test:platform": "tsx tests/platform.test.ts",
-    "test": "tsx tests/pairing.test.ts && tsx tests/platform.test.ts",
+    "test:booth": "tsx tests/booth.test.ts",
+    "test": "tsx tests/pairing.test.ts && tsx tests/platform.test.ts && tsx tests/booth.test.ts",
     "setup": "tsx scripts/predev.ts && drizzle-kit push",
     "mcp": "tsx mcp/server.mts",
     "password:reset": "tsx scripts/password-reset.ts"

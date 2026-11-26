@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { brands, scheduledPosts } from '@/lib/db/schema';
 import { getActiveBrandId } from '@/lib/active-brand';
+import { postingStatus } from '@/lib/posting-accounts';
 
 export async function GET() {
   const session = await auth();
@@ -39,7 +40,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'content too long' }, { status: 400 });
   }
 
-  // Scheduling saves a reminder. Lore never posts on the user's behalf.
+  // Posts automatically when the brand connected that platform for posting, otherwise the
+  // cron sends a Telegram reminder with a share link. See app/api/cron/publish-scheduled.
   const targetBrandId = brandId ?? await getActiveBrandId(session.user.id);
   const [brand] = targetBrandId ? await db
     .select({ id: brands.id })
@@ -58,7 +60,12 @@ export async function POST(req: NextRequest) {
     status: 'pending',
   }).returning();
 
-  return NextResponse.json({ scheduledPost: row });
+  const st = await postingStatus(brand.id);
+  const hasLink = /https?:\/\/|\bwww\./i.test(content);
+  const autoPost = platform === 'linkedin'
+    ? st.linkedin.connected
+    : st.x.available && st.x.connected && !hasLink && content.length <= 280;
+  return NextResponse.json({ scheduledPost: row, autoPost });
 }
 
 export async function DELETE(req: NextRequest) {

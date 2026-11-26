@@ -258,8 +258,14 @@ export function ChatOnboarding() {
         )}
         {/* A plain link on purpose: the page reads ?mode=classic on load, so a client-side navigation to the same page would do nothing. */}
         <a
+          href="/onboarding?mode=classic&method=upload"
+          className="block mt-6 text-xs text-foreground underline underline-offset-2 hover:opacity-80 transition-opacity"
+        >
+          Already use ChatGPT or Claude? Copy a prompt, paste the answer
+        </a>
+        <a
           href="/onboarding?mode=classic"
-          className="block mt-6 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+          className="block mt-2 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
         >
           Prefer guided steps instead
         </a>

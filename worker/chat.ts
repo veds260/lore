@@ -3,7 +3,7 @@
 
 import { and, desc, eq, sql as dsql } from 'drizzle-orm';
 import { db } from '@/lib/db';
-import { brands, skills, users } from '@/lib/db/schema';
+import { brands, drafts, skills, users } from '@/lib/db/schema';
 import { quickGenerate } from '@/lib/telegram-generate';
 import { brandTag, send } from './telegram';
 import { budgetUsedToday, consumeBudget, setPaused, type ChatBinding } from './state';
@@ -46,9 +46,17 @@ async function draftTopic(b: ChatBinding, topic: string): Promise<void> {
     return;
   }
   const secs = Math.round((Date.now() - started) / 1000);
+  // Save it so a pasted edit has a draft to learn against.
+  await db.insert(drafts).values({
+    userId: b.userId,
+    brandId: b.brandId,
+    content: (result.twitter || result.linkedin).slice(0, 8000),
+    status: 'draft' as const,
+    notes: JSON.stringify({ platform: 'both', source: 'telegram-worker', ...(result.twitter && result.linkedin ? { linkedinContent: result.linkedin } : {}) }),
+  }).catch((e) => console.error('[worker] draft save failed', e instanceof Error ? e.message : e));
   if (result.twitter) await send(b.chatId, `${brandTag(b.brandName)}for X:\n\n${result.twitter}`);
   if (result.linkedin) await send(b.chatId, `${brandTag(b.brandName)}for LinkedIn${result.templateName ? ` (${result.templateName} shape)` : ''}:\n\n${result.linkedin}`);
-  await send(b.chatId, `${brandTag(b.brandName)}${secs}s, written against your voice doc and checked before you saw it. edit anything and i learn the rule.`);
+  await send(b.chatId, `${brandTag(b.brandName)}${secs}s, written against your voice doc and checked before you saw it. send back your edited version or tell me what's off, and i learn the rule.`);
 }
 
 // A bare number replies to the last brief's numbered ideas (same contract the

@@ -455,7 +455,7 @@ export default function ChatPage() {
 
       if (!res.ok) {
         const errText = data.type === 'insufficient_credits'
-          ? `You've used all your credits this month (${data.balance} left, ${data.required} needed). Upgrade your plan in Settings to keep going.`
+          ? `You've used all your credits this month (${data.balance} left, ${data.required} needed). You can ask for more in Settings.`
           : (data.error ?? 'Something went wrong.');
         setMessages(prev => prev.map(m =>
           m.id === loadingId ? { ...m, loading: false, text: errText } : m

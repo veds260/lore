@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { inviteCodes, users } from '@/lib/db/schema';
 import { z } from 'zod';
+import { topUpToPlan } from '@/lib/credits';
 
 const Schema = z.object({ code: z.string().min(1).max(64) });
 
@@ -52,6 +53,9 @@ export async function POST(req: NextRequest) {
     return true;
   });
   if (!claimed) return NextResponse.json({ error: 'This code has already been used' }, { status: 409 });
+
+  // The credit row was created at the free allowance; bring it up to the new plan now.
+  await topUpToPlan(userId).catch((e) => console.error('[invite] credit top-up failed', e instanceof Error ? e.message : e));
 
   return NextResponse.json({ planTier: invite.planTier });
 }

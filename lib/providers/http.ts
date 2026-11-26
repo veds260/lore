@@ -26,14 +26,22 @@ const MODELS: Record<Backend, Record<Role, string>> = {
     longform: 'gpt-5.2',
     vision: 'gpt-5.2',
   },
+  // gemini-2.0-flash-001 was retired by OpenRouter in Nov 2026, which silently broke every
+  // extract call (interview questions, rule learning, the rules judge). Any role can be
+  // pointed elsewhere without a deploy: OPENROUTER_MODEL_EXTRACT, OPENROUTER_MODEL_CREATIVE...
   openrouter: {
     creative: 'anthropic/claude-sonnet-5',
-    extract: 'google/gemini-2.0-flash-001',
+    extract: 'google/gemini-2.5-flash-lite',
     agent: 'anthropic/claude-haiku-4-5',
-    longform: 'google/gemini-2.5-pro-preview-05-06',
+    longform: 'google/gemini-2.5-flash',
     vision: 'anthropic/claude-sonnet-5',
   },
 };
+
+function modelFor(backend: Backend, role: Role): string {
+  const override = process.env[`${backend.toUpperCase()}_MODEL_${role.toUpperCase()}`]?.trim();
+  return override || MODELS[backend][role];
+}
 
 const ENDPOINTS: Record<Backend, string> = {
   anthropic: 'https://api.anthropic.com/v1/messages',
@@ -65,7 +73,7 @@ export function createHttpProvider(backend: Backend, apiKey: string): Provider {
     supportsVision: true,
 
     async generate(opts: GenerateOptions): Promise<string> {
-      const model = MODELS[backend][opts.role];
+      const model = modelFor(backend, opts.role);
       const maxTokens = opts.maxTokens ?? 2000;
       const isAnthropic = backend === 'anthropic';
 
@@ -90,36 +98,49 @@ export function createHttpProvider(backend: Backend, apiKey: string): Provider {
             max_tokens: maxTokens,
             temperature: opts.temperature ?? 0.8,
             messages: [{ role: 'user', content: content(opts, backend) }],
+            // Gemini and Sonnet 5 think by default and can spend max_tokens on it, which came
+            // back as an empty answer. Lore's prompts don't need it, and it costs extra.
+            ...(backend === 'openrouter' ? { reasoning: { enabled: false } } : {}),
           };
 
-      const res = await fetch(ENDPOINTS[backend], {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
-      });
+      // OpenRouter sometimes answers 200 with no text (an upstream hiccup). One retry
+      // clears almost all of them; the error keeps what came back so it can be debugged.
+      let lastDetail = '';
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(ENDPOINTS[backend], {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
+        });
 
-      if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        const fixable = res.status === 401 || res.status === 403 || res.status === 402;
-        throw new ProviderError(
-          fixable
-            ? `${backend} rejected the API key (${res.status}). Check the key and its billing status.`
-            : `${backend} request failed (${res.status}): ${detail.slice(0, 300)}`,
-          'http',
-          fixable,
-        );
+        if (!res.ok) {
+          const detail = await res.text().catch(() => '');
+          const fixable = res.status === 401 || res.status === 403 || res.status === 402;
+          throw new ProviderError(
+            fixable
+              ? `${backend} rejected the API key (${res.status}). Check the key and its billing status.`
+              : `${backend} request failed (${res.status}): ${detail.slice(0, 300)}`,
+            'http',
+            fixable,
+          );
+        }
+
+        const json = await res.json();
+        const text = isAnthropic
+          ? json?.content?.[0]?.text
+          : json?.choices?.[0]?.message?.content;
+        if (typeof text === 'string' && text.trim()) return text;
+
+        lastDetail = JSON.stringify({
+          model,
+          error: json?.error,
+          finish: json?.choices?.[0]?.finish_reason ?? json?.stop_reason,
+          provider: json?.provider,
+        }).slice(0, 300);
+        console.warn(`[${backend}] empty response, attempt ${attempt + 1}: ${lastDetail}`);
       }
-
-      const json = await res.json();
-      const text = isAnthropic
-        ? json?.content?.[0]?.text
-        : json?.choices?.[0]?.message?.content;
-
-      if (typeof text !== 'string' || !text.trim()) {
-        throw new ProviderError(`${backend} returned an empty response`, 'http');
-      }
-      return text;
+      throw new ProviderError(`${backend} returned an empty response ${lastDetail}`, 'http');
     },
   };
 }

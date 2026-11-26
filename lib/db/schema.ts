@@ -66,6 +66,7 @@ export const users = pgTable('users', {
   // Telegram bot linking
   telegramChatId: text('telegram_chat_id'),
   telegramLinkToken: text('telegram_link_token'),
+  telegramLinkTokenAt: timestamp('telegram_link_token_at'),
   telegramLinkedAt: timestamp('telegram_linked_at'),
   telegramLastIdeas: jsonb('telegram_last_ideas').$type<{
     type: 'daily' | 'perf' | 'list_ideas' | 'list_drafts';
@@ -705,6 +706,26 @@ export const inviteCodes = pgTable('invite_codes', {
   expiresAt: timestamp('expires_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─── Access requests ──────────────────────────────────────────────────────────
+// People asking to get in (no invite code yet) or asking for more credits. The admin
+// approves from /admin/codes, which mints a code and emails it.
+
+export const accessRequests = pgTable('access_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull().default('access'),      // 'access' | 'credits'
+  email: text('email').notNull(),
+  name: text('name'),
+  note: text('note'),
+  userId: text('user_id'),
+  ipHash: text('ip_hash'),
+  status: text('status').notNull().default('pending'),  // 'pending' | 'approved' | 'dismissed'
+  inviteCode: text('invite_code'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('access_requests_status_idx').on(t.status, t.createdAt),
+]);
 
 // ─── Relations ────────────────────────────────────────────────────────────────
 

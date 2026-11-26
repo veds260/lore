@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // Next writes AGENTS.md and CLAUDE.md into the project on `next dev` by
   // default. Lore does not ship those, so keep them out of every install.
   agentRules: false,
+  // The dev badge sat on top of setup hints, and self-hosted Lore runs in dev mode.
+  devIndicators: false,
   poweredByHeader: false,
   async redirects() {
     if (!canonical) return [];

@@ -243,7 +243,7 @@ export function AdminNav({ active }: { active: 'cron' | 'patterns' | 'users' | '
     { key: 'users' as const,         label: 'Users',        href: '/admin/users' },
     { key: 'patterns' as const,      label: 'Patterns',     href: '/admin/patterns' },
     { key: 'visuals' as const,       label: 'Visuals',      href: '/admin/visuals' },
-    { key: 'codes' as const,         label: 'Invite Codes', href: '/admin/codes' },
+    { key: 'codes' as const,         label: 'Invites', href: '/admin/codes' },
   ];
 
   return (

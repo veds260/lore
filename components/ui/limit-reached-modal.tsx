@@ -61,7 +61,7 @@ export function LimitReachedModal({ limit, onUseCredits, onClose }: Props) {
           >
             <span className="flex items-center gap-2">
               {using ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
-              {using ? 'Generating...' : 'Use 10 credits instead'}
+              {using ? 'Generating...' : 'Use 20 credits instead'}
             </span>
             {credits !== null && (
               <span className="text-[10px] opacity-60">
@@ -79,7 +79,7 @@ export function LimitReachedModal({ limit, onUseCredits, onClose }: Props) {
             onClick={onClose}
             className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           >
-            <span>Upgrade for more generates</span>
+            <span>Ask for more in Settings</span>
             <ArrowRight size={12} />
           </Link>
         </div>

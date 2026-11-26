@@ -10,6 +10,7 @@ import { db } from '@/lib/db';
 import { brands, drafts } from '@/lib/db/schema';
 import { appendHistory, loadAgentContext, runAgent, type AgentAction } from '@/lib/telegram-agent';
 import { quickGenerate } from '@/lib/telegram-generate';
+import { learnFromTelegramEdit, rememberTelegramRule } from '@/lib/telegram-learn';
 import { brandTag, send } from './telegram';
 import { consumeBudget, type ChatBinding } from './state';
 import { dailyOpsCap, modelSemaphore } from './limits';
@@ -48,9 +49,17 @@ async function generatePost(
   if (!result) return `couldn't draft that one right now. try again in a minute or rephrase the topic.`;
 
   const secs = Math.round((Date.now() - started) / 1000);
+  // Save it so a pasted edit or "posted this instead" has a draft to learn against.
+  await db.insert(drafts).values({
+    userId: b.userId,
+    brandId: b.brandId,
+    content: (result.twitter || result.linkedin).slice(0, 8000),
+    status: 'draft' as const,
+    notes: JSON.stringify({ platform, source: 'telegram-agent', ...(result.twitter && result.linkedin ? { linkedinContent: result.linkedin } : {}) }),
+  }).catch((e) => console.error('[worker] draft save failed', e instanceof Error ? e.message : e));
   if (result.twitter) await send(b.chatId, `${brandTag(b.brandName)}for X:\n\n${result.twitter}`);
   if (result.linkedin) await send(b.chatId, `${brandTag(b.brandName)}for LinkedIn${result.templateName ? ` (${result.templateName} shape)` : ''}:\n\n${result.linkedin}`);
-  await send(b.chatId, `${brandTag(b.brandName)}${secs}s. edit anything and i learn the rule.`);
+  await send(b.chatId, `${brandTag(b.brandName)}${secs}s. send back your edited version or tell me what's off, and i learn the rule.`);
   return null; // already sent the content itself
 }
 
@@ -84,6 +93,12 @@ async function executeAction(b: ChatBinding, action: AgentAction, ctx: AgentCont
 
     case 'help':
       return `talk to me in plain words. i park ideas, draft posts for X and LinkedIn, and show you what's queued. "brief now" and "report now" run the rituals, and /brand changes what this chat drives.`;
+
+    case 'learn_edit':
+      return learnFromTelegramEdit({ userId: b.userId, brandId: b.brandId, recentDrafts: ctx.recentDrafts, draftId: action.draftId, revised: action.revised, platform: action.platform });
+
+    case 'remember_rule':
+      return rememberTelegramRule({ userId: b.userId, brandId: b.brandId, note: action.note });
 
     case 'reply':
       return action.text;

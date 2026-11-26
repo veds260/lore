@@ -121,13 +121,18 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
     }
   }
 
-  // Everything else: Jina Reader (free, no key, returns clean markdown)
+  // TinyFish Fetch first when configured (renders JS pages, returns markdown), Jina Reader after.
+  const tinyfish = await fetchViaTinyfish(target.href);
+  if (tinyfish) return { type, ...tinyfish, creditAction };
+
+  // Jina Reader (works keyless; a key lifts the rate limit)
   const jinaUrl = `https://r.jina.ai/${target.href}`;
   const res = await fetch(jinaUrl, {
     headers: {
       'Accept': 'text/plain',
       'X-Return-Format': 'markdown',
       'X-Timeout': '12',
+      ...(process.env.JINA_API_KEY ? { Authorization: `Bearer ${process.env.JINA_API_KEY}` } : {}),
     },
     signal: AbortSignal.timeout(15000),
   });
@@ -149,4 +154,25 @@ export async function scrapeUrl(url: string): Promise<ScrapeResult> {
   const title = titleMatch?.[1]?.trim();
 
   return { type, content, title, creditAction };
+}
+
+async function fetchViaTinyfish(url: string): Promise<{ content: string; title?: string } | null> {
+  const key = process.env.TINYFISH_API_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch('https://api.fetch.tinyfish.ai', {
+      method: 'POST',
+      headers: { 'X-API-Key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urls: [url] }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { results?: Array<{ title?: string | null; text?: string | null }> };
+    const r = data.results?.[0];
+    const text = r?.text?.trim();
+    if (!text || text.length < 80) return null;
+    return { content: text.slice(0, 6000), title: r?.title ?? undefined };
+  } catch {
+    return null;
+  }
 }

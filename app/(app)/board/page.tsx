@@ -1,7 +1,7 @@
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { drafts, ownPosts, skills } from '@/lib/db/schema';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { BoardClient } from '@/components/board/board-client';
 import { getActiveBrandId } from '@/lib/active-brand';
 import type { Draft, DraftStatus, Platform, RecommendedImage } from '@/components/board/types';
@@ -128,7 +128,7 @@ export default async function BoardPage({
 
     if (brand) {
       const [read] = await db.select({ n: sql<number>`count(*)::int` }).from(ownPosts).where(eq(ownPosts.brandId, brand.id));
-      const [learned] = await db.select({ n: sql<number>`count(*)::int` }).from(skills).where(and(eq(skills.brandId, brand.id), eq(skills.status, 'active')));
+      const [learned] = await db.select({ n: sql<number>`count(*)::int` }).from(skills).where(and(eq(skills.brandId, brand.id), eq(skills.status, 'active'), ne(skills.source, 'system')));
       stats.postsRead = read?.n ?? 0;
       stats.rulesLearned = learned?.n ?? 0;
 

@@ -48,6 +48,8 @@ public/fonts/
 # drizzle/
 
 # local data
+# booth demo: strangers' posts and the leads he collects, never committed
+.lore-booth/
 scripts/data/
 scripts/__pycache__/
 scripts/.env

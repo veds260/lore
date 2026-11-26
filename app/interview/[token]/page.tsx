@@ -108,6 +108,7 @@ function useSTT(sessionToken: string) {
   const warnedAt = useRef<Set<number>>(new Set());
   // Live microphone loudness, 0 to 1, so the page can move with the speaker's voice.
   const [level, setLevel] = useState(0);
+  const [sttError, setSttError] = useState<string | null>(null);
   const meterRef = useRef<{ ctx: AudioContext; raf: number } | null>(null);
 
   const stopMeter = useCallback(() => {
@@ -185,7 +186,9 @@ function useSTT(sessionToken: string) {
         setRecordingWarning('20-minute limit reached. Stopping now.');
         recorder.stop();
       }, MAX_RECORDING_MS);
-    } catch { /* mic denied */ }
+    } catch {
+      setSttError("lore can't hear you, the browser blocked the mic. allow it in the address bar, or type your answer.");
+    }
   }, [startMeter]);
 
   const stopAndTranscribe = useCallback(async (): Promise<string> => {
@@ -205,9 +208,17 @@ function useSTT(sessionToken: string) {
             headers: { 'x-session-token': sessionToken },
             body: form,
           });
-          const data = await res.json() as { transcript?: string };
+          const data = await res.json().catch(() => ({})) as { transcript?: string; error?: string };
+          if (!res.ok || !data.transcript?.trim()) {
+            setSttError(res.ok
+              ? "didn't catch anything that time. try again a bit closer to the mic, or type it."
+              : "couldn't turn that recording into text. type your answer instead, it works the same.");
+          } else setSttError(null);
           resolve(data.transcript ?? '');
-        } catch { resolve(''); }
+        } catch {
+          setSttError("couldn't turn that recording into text. type your answer instead, it works the same.");
+          resolve('');
+        }
         finally { setRecordingState('idle'); }
       };
       if (recorder.state !== 'inactive') recorder.stop();
@@ -215,7 +226,7 @@ function useSTT(sessionToken: string) {
     });
   }, [sessionToken, stopRecorder]);
 
-  return { recordingState, recordingSecs, recordingWarning, level, startRecording, stopAndTranscribe };
+  return { recordingState, recordingSecs, recordingWarning, level, sttError, setSttError, startRecording, stopAndTranscribe };
 }
 
 type OrbMode = 'idle' | 'speaking' | 'listening' | 'thinking' | 'done';
@@ -336,6 +347,8 @@ function InterviewPageInner({ token }: { token: string }) {
   const [followUp, setFollowUp] = useState<string | null>(null);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [ttsAvailable, setTtsAvailable] = useState(false);
+  // null while checking; false = no transcription on this install, so it's a typed interview
+  const [sttAvailable, setSttAvailable] = useState<boolean | null>(null);
   const [realAnsweredCount, setRealAnsweredCount] = useState(0);
   const [autoSubmitSecs, setAutoSubmitSecs] = useState<number | null>(null);
   const [skipsUsed, setSkipsUsed] = useState(0);
@@ -347,12 +360,15 @@ function InterviewPageInner({ token }: { token: string }) {
   const autoSubmitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { speak, stop: stopTTS, speaking, prefetch } = useTTS(voiceEnabled && ttsAvailable, token);
-  const { recordingState, recordingSecs, recordingWarning, level, startRecording, stopAndTranscribe } = useSTT(token);
+  const { recordingState, recordingSecs, recordingWarning, level, sttError, setSttError, startRecording, stopAndTranscribe } = useSTT(token);
 
   useEffect(() => {
     fetch('/api/voice/tts/available')
       .then(r => { if (r.ok) setTtsAvailable(true); })
       .catch(() => {});
+    fetch('/api/voice/stt/available')
+      .then(r => setSttAvailable(r.ok))
+      .catch(() => setSttAvailable(false));
   }, []);
 
   async function loadSession() {
@@ -461,6 +477,7 @@ function InterviewPageInner({ token }: { token: string }) {
         }, 2000);
       }
     } else if (recordingState === 'idle') {
+      setSttError(null);
       cancelAutoSubmit();
       stopTTS();
       await startRecording();
@@ -734,7 +751,10 @@ function InterviewPageInner({ token }: { token: string }) {
   const isTranscribing = recordingState === 'transcribing';
 
   const mode: OrbMode = processing || isTranscribing ? 'thinking' : isRecording ? 'listening' : speaking ? 'speaking' : 'idle';
-  const statusLabel = isTranscribing ? 'writing down what you said' : ORB[mode].label;
+  const canSpeak = sttAvailable !== false;
+  const statusLabel = isTranscribing
+    ? 'writing down what you said'
+    : mode === 'idle' && !canSpeak ? 'your turn, type your answer' : ORB[mode].label;
   const statusColor = ORB[mode].core;
 
   const iconBtn = 'grid size-12 place-items-center rounded-full bg-white text-[#4A3F39] shadow-[0_4px_14px_-6px_rgba(0,0,0,0.25)] ring-1 ring-black/5 transition-transform hover:-translate-y-0.5 disabled:opacity-35 disabled:hover:translate-y-0';
@@ -794,7 +814,7 @@ function InterviewPageInner({ token }: { token: string }) {
               value={answer}
               onChange={e => setAnswer(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submitAnswer(); }}
-              placeholder={isRecording ? 'go on, lore is listening…' : 'tap the mic and just talk, or type here'}
+              placeholder={isRecording ? 'go on, lore is listening…' : canSpeak ? 'tap the mic and just talk, or type here' : 'type your answer here'}
               rows={3}
               disabled={isTranscribing || submitting}
               className="w-full resize-none rounded-3xl bg-transparent px-5 py-4 text-[16px] leading-relaxed placeholder:text-[#B5A89F] focus:outline-none"
@@ -820,6 +840,10 @@ function InterviewPageInner({ token }: { token: string }) {
               sending in {autoSubmitSecs}s ·{' '}
               <button onClick={cancelAutoSubmit} className="font-semibold text-[#FF5A1F] hover:underline">wait, let me edit</button>
             </p>
+          )}
+          {sttError && !error && <p className="mt-2.5 text-center text-[13px] text-[#B45309]">{sttError}</p>}
+          {!canSpeak && !error && !sttError && (
+            <p className="mt-2.5 text-center text-[12px] text-[#9C8F87]">voice answers aren&apos;t switched on here, so this one is typed</p>
           )}
           {error && <p className="mt-2.5 text-center text-[13px] text-[#DC2626]">{error}</p>}
         </div>
@@ -847,6 +871,7 @@ function InterviewPageInner({ token }: { token: string }) {
             );
           })()}
 
+          {canSpeak && (
           <button
             onClick={handleRecord}
             disabled={isTranscribing || submitting || skipping}
@@ -857,6 +882,7 @@ function InterviewPageInner({ token }: { token: string }) {
           >
             {isTranscribing ? <Loader2 size={24} className="animate-spin" /> : isRecording ? <span className="size-6 rounded-[6px] bg-white" /> : <Mic size={28} strokeWidth={2.2} />}
           </button>
+          )}
 
           <button
             onClick={submitAnswer}

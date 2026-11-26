@@ -6,6 +6,7 @@ import { eq, and, gte, desc, notInArray, sql } from 'drizzle-orm';
 import { getActiveBrandId } from '@/lib/active-brand';
 import type { PostLength } from '@/components/board/types';
 // Canonical post-generation engine, shared with the connector so both generate identically. Edit the prompt/template logic in lib/post-prompt.ts, never re-fork it here.
+import { provenHooksBlock } from '@/lib/hook-library';
 import { buildPrompt, type FullPattern, LENGTH_GUIDE, enforceTwitterBreaks, stripEmDashes } from '@/lib/post-prompt';
 import { callAI, parseJSON, MODEL_CREATIVE } from '@/lib/ai';
 import { applyRulesFix } from '@/lib/rules-fixer';
@@ -135,6 +136,7 @@ export async function POST(req: NextRequest) {
     id: brands.id,
     contentStyle: brands.contentStyle,
     niche: brands.niche,
+    handle: brands.handle,
   })
     .from(brands)
     .where(eq(brands.id, activeBrandId))
@@ -327,7 +329,8 @@ export async function POST(req: NextRequest) {
     if (row) fullPattern = row;
   }
 
-  const prompt = buildPrompt({ topic, context: mergedContext, voiceGuide, brandName, guide, chat, directWrite, pattern: fullPattern, recentPostsContext, history, contentStyle: brand?.contentStyle, platform: targetPlatform, isNewsReaction, brandNiche: brand?.niche ?? null });
+  const hooksBlock = await provenHooksBlock({ handle: brand?.handle ?? null, niche: brand?.niche ?? null, topic });
+  const prompt = buildPrompt({ topic, context: mergedContext, voiceGuide, brandName, guide, chat, directWrite, pattern: fullPattern, recentPostsContext, history, contentStyle: brand?.contentStyle, platform: targetPlatform, isNewsReaction, brandNiche: brand?.niche ?? null, extraDirectives: hooksBlock || undefined });
 
   // ── callAI: refund on failure ─────────────────────────────────────────────────
   let text: string;

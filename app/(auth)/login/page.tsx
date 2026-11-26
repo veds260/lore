@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { auth, signIn } from '@/lib/auth';
 import { AuthError } from 'next-auth';
+import { RequestAccess } from '@/components/request-access';
+import { isHosted } from '@/lib/plans';
 
 const googleConfigured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 const magicLinkConfigured = !!process.env.RESEND_API_KEY;
@@ -16,13 +18,19 @@ export default async function LoginPage({
   if (session?.user) redirect('/board');
 
   const { error, claimed } = await searchParams;
+  const hosted = isHosted();
+  // On the hosted service people sign in with Google or an email link. The password form is
+  // for self-hosted owners (and the operator), so it sits behind a toggle there.
+  const passwordFirst = !hosted || (!googleConfigured && !magicLinkConfigured);
 
   return (
     <div className="w-full max-w-sm">
       <div className="mb-8 text-center">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Sign in to Lore</h1>
         <p className="text-sm text-muted-foreground mt-2">
-          {magicLinkConfigured ? 'Use your password, or get a sign-in link by email.' : 'Use the email and password you set up.'}
+          {hosted
+            ? 'New here or coming back, same buttons.'
+            : magicLinkConfigured ? 'Use your password, or get a sign-in link by email.' : 'Use the email and password you set up.'}
         </p>
       </div>
 
@@ -34,12 +42,15 @@ export default async function LoginPage({
 
       {error && (
         <div className="mb-5 px-3 py-2.5 rounded-md border border-destructive/40 bg-destructive/5 text-xs text-destructive leading-relaxed">
-          {error === 'db' && 'Database not connected. Set DATABASE_URL in .env.local and run the migration.'}
-          {error === 'email' && 'Email could not be sent. Check that RESEND_API_KEY is set.'}
-          {error === 'config' && 'Auth is not fully configured. See .env.example for required variables.'}
+          {error === 'db' && (hosted ? 'Lore is having trouble right now. Try again in a minute.' : 'Database not connected. Set DATABASE_URL in .env.local and run the migration.')}
+          {error === 'email' && (hosted ? 'That email could not be sent. Try again, or use Google.' : 'Email could not be sent. Check that RESEND_API_KEY is set.')}
+          {error === 'config' && (hosted ? 'Sign-in hit a snag. Try again, or use the other option.' : 'Auth is not fully configured. See .env.example for required variables.')}
           {error === 'password' && 'That email and password do not match.'}
-          {error === 'locked' && 'Too many tries. Wait 15 minutes, or reset it with npm run password:reset.'}
-          {!['db', 'email', 'config', 'password', 'locked'].includes(error) && 'Something went wrong. Try again.'}
+          {error === 'locked' && (hosted ? 'Too many tries. Wait 15 minutes.' : 'Too many tries. Wait 15 minutes, or reset it with npm run password:reset.')}
+          {error === 'Verification' && 'That sign-in link expired or was already used. Send yourself a new one below.'}
+          {error === 'OAuthAccountNotLinked' && 'That email already has a Lore account. Sign in with an email link first, then Google works too.'}
+          {error === 'AccessDenied' && (hosted ? 'That account could not sign in.' : 'Only existing accounts can sign in here. Ask the owner to add you.')}
+          {!['db', 'email', 'config', 'password', 'locked', 'Verification', 'OAuthAccountNotLinked', 'AccessDenied'].includes(error) && 'Something went wrong. Try again.'}
         </div>
       )}
 
@@ -73,6 +84,7 @@ export default async function LoginPage({
         </>
       )}
 
+      {passwordFirst ? (
       <form action="/api/auth/password" method="post" className="space-y-4">
         <div>
           <label htmlFor="pw-email" className="block text-sm font-medium text-foreground mb-1.5">Email</label>
@@ -89,6 +101,7 @@ export default async function LoginPage({
           Sign in
         </button>
       </form>
+      ) : null}
 
       {magicLinkConfigured && (
       <>
@@ -141,6 +154,37 @@ export default async function LoginPage({
       </form>
 
       </>
+      )}
+
+      {!passwordFirst && (
+        <details className="mt-6 group">
+          <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground list-none text-center">Sign in with a password</summary>
+          <div className="mt-4">
+            <form action="/api/auth/password" method="post" className="space-y-4">
+              <div>
+                <label htmlFor="pw-email" className="block text-sm font-medium text-foreground mb-1.5">Email</label>
+                <input id="pw-email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={INPUT} />
+              </div>
+              <div>
+                <label htmlFor="pw-password" className="block text-sm font-medium text-foreground mb-1.5">Password</label>
+                <input id="pw-password" name="password" type="password" required autoComplete="current-password" className={INPUT} />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2 px-4 rounded-md bg-foreground text-background text-sm font-medium hover:opacity-90 transition-opacity"
+              >
+                Sign in
+              </button>
+            </form>
+          </div>
+        </details>
+      )}
+
+      {hosted && (
+        <div className="mt-8 pt-6 border-t border-border text-center">
+          <p className="text-xs text-muted-foreground mb-3">Lore is invite-only for now. You can sign in first and enter a code after.</p>
+          <RequestAccess />
+        </div>
       )}
     </div>
   );

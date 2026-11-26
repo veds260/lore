@@ -1,3 +1,4 @@
+import { learnFromTelegramEdit, rememberTelegramRule } from '@/lib/telegram-learn';
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { and, desc, eq, inArray } from 'drizzle-orm';
@@ -248,6 +249,18 @@ async function executeAgentAction(
     case 'help': {
       await executeIntent({ kind: 'help' }, userId, brandId, chatId, originalText);
       return `[showed help]`;
+    }
+
+    case 'learn_edit': {
+      const msg = await learnFromTelegramEdit({ userId, brandId, recentDrafts: ctx.recentDrafts, draftId: action.draftId, revised: action.revised, platform: action.platform });
+      await sendMessage(chatId, msg);
+      return msg;
+    }
+
+    case 'remember_rule': {
+      const msg = await rememberTelegramRule({ userId, brandId, note: action.note });
+      await sendMessage(chatId, msg);
+      return msg;
     }
 
     case 'reply': {
@@ -514,12 +527,14 @@ export async function POST(req: NextRequest) {
 
     // Look up user by link token
     const [user] = await db
-      .select({ id: users.id, name: users.name })
+      .select({ id: users.id, name: users.name, issuedAt: users.telegramLinkTokenAt })
       .from(users)
       .where(eq(users.telegramLinkToken, linkToken))
       .limit(1);
 
-    if (!user) {
+    // Link tokens are good for 30 minutes from when Settings issued them.
+    const fresh = !!user?.issuedAt && Date.now() - user.issuedAt.getTime() < 30 * 60 * 1000;
+    if (!user || !fresh) {
       await sendMessage(chatId, `That link expired or isn't valid. Open Lore → Settings → Telegram and try again.`);
       return NextResponse.json({ ok: true });
     }
@@ -529,6 +544,7 @@ export async function POST(req: NextRequest) {
       .set({
         telegramChatId: String(chatId),
         telegramLinkToken: null,
+        telegramLinkTokenAt: null,
         telegramLinkedAt: new Date(),
         updatedAt: new Date(),
       })
