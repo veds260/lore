@@ -375,7 +375,6 @@ export default function OnboardingPage() {
     const m = new URLSearchParams(window.location.search).get('method');
     return m === 'upload' || m === 'interview' || m === 'wizard' ? m : 'picker';
   });
-  const [voiceAvailable, setVoiceAvailable] = useState(true);
   const [interviewName, setInterviewName] = useState('');
   const [interviewHandle, setInterviewHandle] = useState('');
   const [pasted, setPasted] = useState('');
@@ -392,8 +391,6 @@ export default function OnboardingPage() {
         setState(prev => (prev.twitterHandle ? prev : { ...prev, twitterHandle: pending }));
       })
       .catch(() => {});
-
-    fetch('/api/voice/stt/available').then(r => setVoiceAvailable(r.ok)).catch(() => setVoiceAvailable(false));
 
     fetch('/api/profile')
       .then(r => r.ok ? r.json() : null)
@@ -677,17 +674,15 @@ export default function OnboardingPage() {
           {/* Option 2: Voice interview, talk to Lore directly */}
           <button
             onClick={() => setMethod('interview')}
-            className={`group relative bg-card rounded-xl p-6 text-left transition-colors ${voiceAvailable ? 'border-2 border-foreground/30 hover:border-foreground' : 'border border-border hover:border-muted-foreground/40'}`}
+            className="group relative bg-card border-2 border-foreground/30 rounded-xl p-6 text-left hover:border-foreground transition-colors"
           >
             <div className="flex items-center gap-2 mb-3">
               <Mic2 size={16} className="text-foreground" />
-              {voiceAvailable && <span className="text-[10px] font-semibold uppercase tracking-wide text-foreground/60">Recommended</span>}
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-foreground/60">Recommended</span>
             </div>
-            <p className="text-base font-semibold text-foreground mb-1">{voiceAvailable ? 'Talk to Lore for 10 minutes' : 'Answer 9 questions from Lore'}</p>
+            <p className="text-base font-semibold text-foreground mb-1">Talk to Lore for 10 minutes</p>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              {voiceAvailable
-                ? 'An AI-led voice interview. Just answer the questions out loud. Lore pulls everything it needs from your answers.'
-                : 'Lore asks, you type. Voice answers are off on this install, so this one is typed.'}
+              An AI-led voice interview. Just answer the questions out loud, or type if you&apos;d rather. Lore pulls everything it needs from your answers.
             </p>
           </button>
         </div>
@@ -1242,7 +1237,7 @@ export default function OnboardingPage() {
           <div className="text-center">
             <h1 className="text-2xl font-semibold tracking-tight mb-2">One more thing</h1>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-              {voiceAvailable ? 'Lore learns your voice through a short AI interview. Answer a few questions out loud or by typing. It takes about 5 minutes and builds your voice profile.' : 'Lore learns your voice through a short interview. Type your answers to a few questions. It takes about 5 minutes and builds your voice profile.'}
+              Lore learns your voice through a short AI interview. Answer a few questions out loud or by typing. It takes about 5 minutes and builds your voice profile.
             </p>
           </div>
 
@@ -1396,7 +1391,7 @@ export default function OnboardingPage() {
             className="flex items-center gap-2 text-sm px-5 py-2.5 bg-foreground text-background rounded-md font-medium hover:opacity-90 transition-opacity disabled:opacity-70"
           >
             {submitting && <Loader2 size={14} className="animate-spin" />}
-            {submitting ? 'Writing your questions, about 15 seconds...' : voiceAvailable ? 'Start voice interview' : 'Start the interview'}
+            {submitting ? 'Writing your questions, about 15 seconds...' : 'Start voice interview'}
             {!submitting && <ChevronRight size={15} />}
           </button>
         )}

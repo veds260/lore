@@ -229,6 +229,10 @@ function useSTT(sessionToken: string) {
   return { recordingState, recordingSecs, recordingWarning, level, sttError, setSttError, startRecording, stopAndTranscribe };
 }
 
+// Shown when someone taps the mic on an install that can't transcribe yet. The mic stays,
+// voice is the point of the interview; this says how to switch it on.
+const VOICE_OFF_HELP = "voice isn't switched on yet on this Lore. turn it on for free in Setup, under Extras (shared relay), then come back. typing works the same in the meantime.";
+
 type OrbMode = 'idle' | 'speaking' | 'listening' | 'thinking' | 'done';
 
 const ORB: Record<OrbMode, { core: string; ring: string; label: string }> = {
@@ -633,8 +637,8 @@ function InterviewPageInner({ token }: { token: string }) {
           </p>
           <div className="mt-7 grid grid-cols-3 gap-2.5">
             {[
-              { emoji: sttAvailable === false ? '📝' : '🎙️', text: `${session.totalQuestions} questions`, bg: '#FFE9DC', ink: '#C2410C' },
-              { emoji: '💬', text: sttAvailable === false ? 'type your answers' : 'talk or type', bg: '#E3F8EC', ink: '#047857' },
+              { emoji: '🎙️', text: `${session.totalQuestions} questions`, bg: '#FFE9DC', ink: '#C2410C' },
+              { emoji: '💬', text: 'talk or type', bg: '#E3F8EC', ink: '#047857' },
               { emoji: '⏭️', text: 'skip up to 3', bg: '#EFE9FF', ink: '#6D28D9' },
             ].map(t => (
               <div key={t.text} className="rounded-2xl px-2 py-3.5" style={{ backgroundColor: t.bg }}>
@@ -754,7 +758,7 @@ function InterviewPageInner({ token }: { token: string }) {
   const canSpeak = sttAvailable !== false;
   const statusLabel = isTranscribing
     ? 'writing down what you said'
-    : mode === 'idle' && !canSpeak ? 'your turn, type your answer' : ORB[mode].label;
+    : ORB[mode].label;
   const statusColor = ORB[mode].core;
 
   const iconBtn = 'grid size-12 place-items-center rounded-full bg-white text-[#4A3F39] shadow-[0_4px_14px_-6px_rgba(0,0,0,0.25)] ring-1 ring-black/5 transition-transform hover:-translate-y-0.5 disabled:opacity-35 disabled:hover:translate-y-0';
@@ -814,7 +818,7 @@ function InterviewPageInner({ token }: { token: string }) {
               value={answer}
               onChange={e => setAnswer(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submitAnswer(); }}
-              placeholder={isRecording ? 'go on, lore is listening…' : canSpeak ? 'tap the mic and just talk, or type here' : 'type your answer here'}
+              placeholder={isRecording ? 'go on, lore is listening…' : 'tap the mic and just talk, or type here'}
               rows={3}
               disabled={isTranscribing || submitting}
               className="w-full resize-none rounded-3xl bg-transparent px-5 py-4 text-[16px] leading-relaxed placeholder:text-[#B5A89F] focus:outline-none"
@@ -842,9 +846,6 @@ function InterviewPageInner({ token }: { token: string }) {
             </p>
           )}
           {sttError && !error && <p className="mt-2.5 text-center text-[13px] text-[#B45309]">{sttError}</p>}
-          {!canSpeak && !error && !sttError && (
-            <p className="mt-2.5 text-center text-[12px] text-[#9C8F87]">voice answers aren&apos;t switched on here, so this one is typed</p>
-          )}
           {error && <p className="mt-2.5 text-center text-[13px] text-[#DC2626]">{error}</p>}
         </div>
 
@@ -871,9 +872,8 @@ function InterviewPageInner({ token }: { token: string }) {
             );
           })()}
 
-          {canSpeak && (
           <button
-            onClick={handleRecord}
+            onClick={canSpeak ? handleRecord : () => setSttError(VOICE_OFF_HELP)}
             disabled={isTranscribing || submitting || skipping}
             className={`grid size-[76px] place-items-center rounded-full text-white transition-transform hover:scale-105 disabled:opacity-40 ${
               isRecording ? 'bg-[#16A34A] shadow-[0_14px_30px_-10px_rgba(22,163,74,0.8)]' : 'bg-[#FF5A1F] shadow-[0_14px_30px_-10px_rgba(255,90,31,0.8)]'
@@ -882,7 +882,6 @@ function InterviewPageInner({ token }: { token: string }) {
           >
             {isTranscribing ? <Loader2 size={24} className="animate-spin" /> : isRecording ? <span className="size-6 rounded-[6px] bg-white" /> : <Mic size={28} strokeWidth={2.2} />}
           </button>
-          )}
 
           <button
             onClick={submitAnswer}
